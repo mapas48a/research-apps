@@ -1,0 +1,7 @@
+@media (pointer: coarse) {
+  button, select, input:not([type="checkbox"], [type="radio"]), a.download {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
+import { searchApkCube } from './apkcube.js';
 
 const COOKIE = 'admin_session';
 const MAX_APK = 50 * 1024 * 1024;
@@ -130,6 +131,17 @@ function publicIp(ip) {
   // IPv6 is intentionally unsupported rather than risking mapped or special addresses.
   return false;
 }
+const packageIdPattern = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
+async function fdroidApk(id) {
+  if (typeof id !== 'string' || id.length > 255 || !packageIdPattern.test(id)) throw new ApiError(400, 'Identificador F-Droid inválido');
+  const res = await fetch(`https://f-droid.org/api/v1/packages/${id}`, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+  if (res.status === 404) throw new ApiError(404, 'Aplicación F-Droid no encontrada');
+  if (!res.ok) throw new ApiError(502, 'Metadatos F-Droid no disponibles');
+  let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Metadatos F-Droid inválidos'); }
+  const code = data?.suggestedVersionCode;
+  if (data?.packageName !== id || !Number.isSafeInteger(code) || code <= 0 || !Array.isArray(data.packages) || !data.packages.some(item => item?.versionCode === code)) throw new ApiError(502, 'Versión recomendada F-Droid inválida');
+  return `https://f-droid.org/repo/${id}_${code}.apk`;
+}
 async function downloadApk(raw) {
   let url; try { url = new URL(raw); } catch { throw new ApiError(400, 'URL inválida'); }
   if (url.protocol !== 'https:' || url.hostname !== 'f-droid.org' || url.port || url.username || url.password || !/^\/repo\/[A-Za-z0-9._+-]+\.apk$/.test(url.pathname) || url.search || url.hash) throw new ApiError(400, 'Solo se permiten APK directos de https://f-droid.org/repo/');
@@ -146,12 +158,16 @@ async function downloadApk(raw) {
 export async function saveApk(req) {
   origin(req); limit('save', 5); const state = await requireConfigured(); const input = await body(req);
   if (typeof input.url !== 'string' || input.url.length > 2048) throw new ApiError(400, 'URL requerida');
+  const match = /^https:\/\/f-droid\.org\/repo\/([A-Za-z0-9_.]+)_([1-9][0-9]*)\.apk$/.exec(input.url);
+  if (!match || !packageIdPattern.test(match[1]) || match[1].length > 255) throw new ApiError(400, 'URL F-Droid inválida');
   if (process.env.BACKEND_DEMO === 'true') return { demo: true, saved: false, message: 'Modo demo: no se descargó ni subió ningún archivo' };
   if (saving) throw new ApiError(429, 'Ya hay una descarga en curso');
   saving = true;
   try {
-  const access = await accessToken(state); const data = await downloadApk(input.url);
-  const name = new URL(input.url).pathname.split('/').pop(); const boundary = `backend_${randomBytes(16).toString('hex')}`;
+  const url = await fdroidApk(match[1]);
+  if (url !== input.url) throw new ApiError(400, 'La URL no corresponde a la versión recomendada de F-Droid');
+  const access = await accessToken(state); const data = await downloadApk(url);
+  const name = new URL(url).pathname.split('/').pop(); const boundary = `backend_${randomBytes(16).toString('hex')}`;
   const payload = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name })}\r\n--${boundary}\r\nContent-Type: application/vnd.android.package-archive\r\n\r\n`), data, Buffer.from(`\r\n--${boundary}--\r\n`)]);
   const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size', { method: 'POST', headers: { Authorization: `Bearer ${access}`, 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload, signal: AbortSignal.timeout(120000), redirect: 'error' });
   if (!res.ok) throw new ApiError(502, 'Falló la subida a Google Drive'); const result = await res.json(); return { demo: false, saved: true, file: result };
@@ -167,8 +183,16 @@ export async function catalog(req) {
     const url = new URL('https://search.f-droid.org/api/search_apps'); url.searchParams.set('q', query);
     const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
     const data = await res.json(); if (!Array.isArray(data?.apps)) throw new ApiError(502, 'Respuesta de catálogo inválida');
-    return { demo: false, source: 'fdroid', items: data.apps.slice(0, 20).filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._-]+\/?$/.test(x.url)).map(x => ({ id: new URL(x.url).pathname.split('/').filter(Boolean).pop(), name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl: null })) };
+    const apps = data.apps.filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._]+\/?$/.test(x.url)).slice(0, 20);
+    const items = await Promise.all(apps.map(async x => {
+      const id = new URL(x.url).pathname.split('/').filter(Boolean).pop();
+      let downloadUrl = null;
+      try { downloadUrl = await fdroidApk(id); } catch { /* Unavailable metadata means no actionable URL. */ }
+      return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl };
+    }));
+    return { demo: false, source: 'fdroid', items };
   }
+  if (source === 'apkcube') return searchApkCube(query);
   if (source !== 'aptoide') throw new ApiError(400, 'Fuente no soportada');
   const url = new URL(`https://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(query)}/limit=20`);
   const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo Aptoide no disponible');

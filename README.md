@@ -32,9 +32,10 @@ Google puede exigir publicar o verificar la aplicación OAuth y añadir usuarios
 
 ## Alcance actual
 
-- Búsqueda en Aptoide y F-Droid, sujeta a la disponibilidad y condiciones de sus servicios. No se ofrece el catálogo completo, solo resultados de búsqueda.
-- El guardado requiere una URL directa de APK en `https://f-droid.org/repo/`, con tamaño máximo de 50 MiB. Aún no está conectado a la selección de resultados del catálogo y no comprueba firmas de APK ni malware. En demo no descarga ni sube archivos.
-- APKCube **no está integrado**. Su [API oficial](https://apkcube.com/api/v1/openapi.json) requiere credenciales o pago. No se han implementado descargas desde Aptoide ni APKCube.
+- Búsqueda en Aptoide, F-Droid y, con clave configurada, APKCube, sujeta a la disponibilidad y condiciones de sus servicios. No se ofrece el catálogo completo, solo resultados de búsqueda.
+- Las aplicaciones de F-Droid con una versión recomendada disponible pueden descargarse o guardarse en Drive desde sus resultados. El guardado admite hasta 50 MiB y no comprueba firmas de APK ni malware. En demo no descarga ni sube archivos.
+- Uptodown está disponible mediante un enlace de búsqueda externa, no como integración de API ni de Drive. Su sitio impone restricciones al acceso automatizado; consulta sus [condiciones](https://en.uptodown.com/aboutus/services) antes de implementar extracción.
+- La búsqueda en APKCube requiere `APKCUBE_API_KEY` y consume créditos por petición, según su [API oficial](https://apkcube.com/api/v1/openapi.json). No se han implementado descargas desde Aptoide ni APKCube; la búsqueda autenticada de APKCube no se ha probado con una clave real.
 - Una página web no puede descubrir las apps instaladas en Android ni instalar APK automáticamente. La lista de guardadas es temporal y no representa las aplicaciones instaladas ni actualizaciones del dispositivo.
 - El flujo real con Google Drive necesita credenciales del propietario y todavía no se ha probado de extremo a extremo. Se requiere un proceso Node único con volumen privado persistente, no almacenamiento efímero ni múltiples réplicas.
 - Antes de exponerlo se necesitan límites de tráfico y abuso en un proxy, controles de cuota, verificación de integridad y una revisión de seguridad independiente. Un visitante puede consumir el almacenamiento del Drive compartido.
