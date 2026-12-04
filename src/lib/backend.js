@@ -9,6 +9,7 @@ import { searchApkCube } from './apkcube.js';
 const COOKIE = 'admin_session';
 const MAX_APK = 50 * 1024 * 1024;
 const MAX_BODY = 16 * 1024;
+const BODY_TIMEOUT = 15000;
 const empty = () => ({ admin: null, sessions: {}, oauth: {}, drive: null });
 let queue = Promise.resolve();
 const rates = new Map();
@@ -70,8 +71,25 @@ export async function body(req) {
 async function limitedRequestBody(req) {
   if (!req.body) throw new ApiError(400, 'Falta cuerpo');
   const reader = req.body.getReader(); let size = 0; const parts = [];
-  try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > MAX_BODY) { await reader.cancel(); throw new ApiError(413, 'Cuerpo demasiado grande'); } parts.push(Buffer.from(value)); } } finally { reader.releaseLock(); }
-  return Buffer.concat(parts);
+  let timer;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new ApiError(408, 'Tiempo de lectura agotado')), BODY_TIMEOUT); });
+  try {
+    while (true) {
+      const { done, value } = await Promise.race([reader.read(), timeout]);
+      if (done) break;
+      size += value.length;
+      if (size > MAX_BODY) throw new ApiError(413, 'Cuerpo demasiado grande');
+      parts.push(Buffer.from(value));
+    }
+    return Buffer.concat(parts);
+  } catch (error) {
+    // Cancellation can itself never settle; do not delay the response for it.
+    try { Promise.resolve(reader.cancel()).catch(() => {}); } catch { /* Best effort. */ }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    reader.releaseLock();
+  }
 }
 function cookie(req) { const entry = (req.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(`${COOKIE}=`)); return entry?.slice(COOKIE.length + 1) || ''; }
 function validSession(state, req) { const value = cookie(req); return value && state.sessions[digest(value)] > Date.now(); }
