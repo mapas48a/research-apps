@@ -30,6 +30,23 @@ export default function Home() {
   const [saved, setSaved] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [driveNotice, setDriveNotice] = useState("");
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("drive");
+    if (result !== "connected" && result !== "cancelled") return;
+
+    queueMicrotask(() => {
+      setDriveNotice(
+        result === "connected"
+          ? "Google Drive se conectó correctamente."
+          : "Se canceló la conexión con Google Drive.",
+      );
+    });
+    url.searchParams.delete("drive");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   useEffect(() => {
     request("/api/admin/status")
@@ -185,6 +202,13 @@ export default function Home() {
         <Topbar setView={setView} setNotice={setNotice} />
         <div className="mx-auto max-w-[1440px] px-[18px] pt-5 pb-10 min-[700px]:px-9 min-[700px]:pt-[30px] min-[700px]:pb-[45px] min-[1050px]:px-10 min-[1050px]:pt-8 min-[1050px]:pb-[50px]">
           {" "}
+          <div role="status">
+            {driveNotice && (
+              <p className="mb-4 rounded-[10px] border border-[#d8d3ee] bg-[#f3f1fc] px-[15px] py-3 text-sm leading-normal text-[#352b69]">
+                {driveNotice}
+              </p>
+            )}
+          </div>
           {(demo || backendDemo) && (
             <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] bg-[#fff4d9] px-[15px] py-3 text-xs leading-normal text-[#6c5426]">
               <span className="flex flex-wrap items-center gap-1.5">

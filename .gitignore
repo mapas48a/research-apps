@@ -11,6 +11,7 @@ token.json
 .backend-data/
 data/
 coverage/
+dsh-web-acceso.txt
 # Habilidades instaladas localmente mediante autoskills
 .agents/
 .claude/
