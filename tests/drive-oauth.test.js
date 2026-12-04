@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { POST as setup } from '../src/app/api/admin/setup/route.js';
 import { POST as login } from '../src/app/api/admin/login/route.js';
+import { POST as logout } from '../src/app/api/admin/logout/route.js';
+import { transaction } from '../src/lib/backend.js';
 import { GET as status } from '../src/app/api/admin/status/route.js';
 import { POST as connect } from '../src/app/api/drive/connect/route.js';
 import { GET as callback } from '../src/app/api/drive/callback/route.js';
@@ -42,6 +44,33 @@ test('OAuth Drive protege state y sesión, usa PKCE y conserva refresh token', a
     await rm(dir, { recursive: true, force: true });
   });
 
+  assert.equal((await setup(request('/api/admin/setup', { method: 'POST', data: { setupToken: bootstrap, ...credentials } }))).status, 200);
+  for (const invalidation of ['logout', 'expired']) {
+    const loginResponse = await login(request('/api/admin/login', { method: 'POST', data: credentials }));
+    const raceCookie = loginResponse.headers.get('set-cookie').split(';')[0];
+    const startResponse = await connect(request('/api/drive/connect', { method: 'POST', cookie: raceCookie }));
+    const state = new URL((await startResponse.json()).url).searchParams.get('state');
+    let signalExchange, releaseExchange;
+    const exchangeStarted = new Promise(resolve => { signalExchange = resolve; });
+    const exchangeReleased = new Promise(resolve => { releaseExchange = resolve; });
+    globalThis.fetch = async () => {
+      signalExchange();
+      await exchangeReleased;
+      return Response.json({ access_token: 'fake-access', refresh_token: 'race-refresh' });
+    };
+    const pendingCallback = callback(request(`/api/drive/callback?code=fake-code&state=${state}`, { cookie: raceCookie }));
+    await exchangeStarted;
+    if (invalidation === 'logout') {
+      assert.equal((await logout(request('/api/admin/logout', { method: 'POST', cookie: raceCookie }))).status, 200);
+    } else {
+      const session = createHash('sha256').update(raceCookie.split('=')[1]).digest('hex');
+      await transaction(state => { state.sessions[session] = Date.now() - 1; });
+    }
+    releaseExchange();
+    assert.equal((await pendingCallback).status, 403);
+    assert.equal((await (await status(request('/api/admin/status'))).json()).driveConnected, false);
+  }
+
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
@@ -59,7 +88,6 @@ test('OAuth Drive protege state y sesión, usa PKCE y conserva refresh token', a
     throw new Error(`Red no permitida en test: ${target}`);
   };
 
-  assert.equal((await setup(request('/api/admin/setup', { method: 'POST', data: { setupToken: bootstrap, ...credentials } }))).status, 200);
   async function session() {
     const response = await login(request('/api/admin/login', { method: 'POST', data: credentials }));
     assert.equal(response.status, 200);

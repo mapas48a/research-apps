@@ -122,7 +122,7 @@ export async function callback(req) {
   const pending = await transaction(state => { const key = digest(stateToken), item = state.oauth[key]; delete state.oauth[key]; if (!item || item.expires < Date.now() || !validSession(state, req) || !equal(item.session, digest(cookie(req)))) throw new ApiError(403, 'Estado OAuth inválido o caducado'); return item; });
   const data = await googleToken({ code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.redirectUri, grant_type: 'authorization_code', code_verifier: pending.verifier });
   if (typeof data.refresh_token !== 'string') throw new ApiError(502, 'Google no proporcionó refresh token; revoca el acceso y vuelve a conectar');
-  await transaction(state => { state.drive = { refreshToken: data.refresh_token }; });
+  await transaction(state => { if (!validSession(state, req) || !equal(pending.session, digest(cookie(req)))) throw new ApiError(403, 'Estado OAuth inválido o caducado'); state.drive = { refreshToken: data.refresh_token }; });
   return Response.redirect(`${process.env.APP_ORIGIN}/?drive=connected`, 303);
 }
 async function accessToken(state) { const config = googleConfig(); if (!state.drive?.refreshToken) throw new ApiError(409, 'Drive no conectado'); return (await googleToken({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: state.drive.refreshToken, grant_type: 'refresh_token' })).access_token; }
