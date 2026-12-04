@@ -97,6 +97,31 @@ test('OAuth Drive protege state y sesión, usa PKCE y conserva refresh token', a
   const otherCookie = await session();
   assert.equal((await connect(request('/api/drive/connect', { method: 'POST' }))).status, 401);
   assert.equal((await connect(request('/api/drive/connect', { method: 'POST', cookie, requestOrigin: 'https://evil.example' }))).status, 403);
+  async function cancellationState() {
+    const response = await connect(request('/api/drive/connect', { method: 'POST', cookie }));
+    assert.equal(response.status, 200);
+    return new URL((await response.json()).url).searchParams.get('state');
+  }
+  assert.equal((await callback(request('/api/drive/callback?error=access_denied', { cookie }))).status, 400);
+  let cancelledState = await cancellationState();
+  let cancellationUrl = `/api/drive/callback?error=access_denied&error_description=secret-external-message&state=${cancelledState}`;
+  assert.equal((await callback(request(cancellationUrl))).status, 403);
+  assert.equal((await callback(request(cancellationUrl, { cookie: otherCookie }))).status, 403);
+  assert.equal((await callback(request('/api/drive/callback?error=access_denied&state=wrong', { cookie }))).status, 403);
+  assert.equal((await callback(request(`/api/drive/callback?error=other&state=${cancelledState}`, { cookie }))).status, 400);
+  const [cancelled, replay] = await Promise.all([callback(request(cancellationUrl, { cookie })), callback(request(cancellationUrl, { cookie }))]);
+  assert.equal(cancelled.status, 303);
+  assert.equal(cancelled.headers.get('location'), `${origin}/?drive=cancelled`);
+  assert.equal(replay.status, 403);
+  assert.equal(calls.length, 0);
+  assert.equal((await (await status(request('/api/admin/status', { cookie }))).json()).driveConnected, false);
+
+  cancelledState = await cancellationState();
+  await transaction(state => { state.oauth[createHash('sha256').update(cancelledState).digest('hex')].expires = Date.now() - 1; });
+  cancellationUrl = `/api/drive/callback?error=access_denied&state=${cancelledState}`;
+  assert.equal((await callback(request(cancellationUrl, { cookie }))).status, 403);
+  assert.equal(calls.length, 0);
+
   const start = await connect(request('/api/drive/connect', { method: 'POST', cookie }));
   assert.equal(start.status, 200);
   const auth = new URL((await start.json()).url);

@@ -134,10 +134,12 @@ async function googleToken(params) {
   const data = await res.json(); if (typeof data.access_token !== 'string') throw new ApiError(502, 'Respuesta OAuth inválida'); return data;
 }
 export async function callback(req) {
-  const url = new URL(req.url), code = url.searchParams.get('code'), stateToken = url.searchParams.get('state');
-  if (!code || !stateToken || code.length > 4096 || stateToken.length > 128) throw new ApiError(400, 'Callback OAuth inválido');
+  const url = new URL(req.url), code = url.searchParams.get('code'), stateToken = url.searchParams.get('state'), error = url.searchParams.get('error');
+  const cancelled = error === 'access_denied' && !code;
+  if ((!cancelled && (!code || error)) || !stateToken || (code && code.length > 4096) || stateToken.length > 128) throw new ApiError(400, 'Callback OAuth inválido');
   const config = googleConfig();
-  const pending = await transaction(state => { const key = digest(stateToken), item = state.oauth[key]; delete state.oauth[key]; if (!item || item.expires < Date.now() || !validSession(state, req) || !equal(item.session, digest(cookie(req)))) throw new ApiError(403, 'Estado OAuth inválido o caducado'); return item; });
+  const pending = await transaction(state => { const key = digest(stateToken), item = state.oauth[key]; delete state.oauth[key]; if (!item || item.expires <= Date.now() || !validSession(state, req) || !equal(item.session, digest(cookie(req)))) throw new ApiError(403, 'Estado OAuth inválido o caducado'); return item; });
+  if (cancelled) return Response.redirect(`${process.env.APP_ORIGIN}/?drive=cancelled`, 303);
   const data = await googleToken({ code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.redirectUri, grant_type: 'authorization_code', code_verifier: pending.verifier });
   if (typeof data.refresh_token !== 'string') throw new ApiError(502, 'Google no proporcionó refresh token; revoca el acceso y vuelve a conectar');
   await transaction(state => { if (!validSession(state, req) || !equal(pending.session, digest(cookie(req)))) throw new ApiError(403, 'Estado OAuth inválido o caducado'); state.drive = { refreshToken: data.refresh_token }; });
