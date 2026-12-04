@@ -28,7 +28,9 @@ Abre <http://localhost:3000>, entra en Administración y crea el usuario y la co
 3. Configura `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env.local`, reinicia el servidor y conecta Drive desde Administración.
 4. Para cargas reales establece `BACKEND_DEMO=false`. La aplicación solicita el alcance `drive.file` y conserva el token de renovación cifrado en el servidor.
 
-Google puede exigir publicar o verificar la aplicación OAuth y añadir usuarios de prueba. No incluyas credenciales en Git. Retira `ADMIN_SETUP_TOKEN` una vez inicializado el servidor y respalda la clave de cifrado por separado.
+Para una cuenta personal, puedes mantener el cliente OAuth externo en pruebas y añadir la cuenta del propietario como usuario de prueba. Esto no publica el Drive ni limita el acceso público a Apkoteca. Google puede exigir verificación para otros usos y los tokens de prueba pueden caducar. Consulta la [guía de configuración de Google Drive](GOOGLE-DRIVE.md).
+
+No incluyas credenciales en Git. `.gitignore` no deja de rastrear archivos ya versionados ni elimina secretos del historial. Revisa los archivos rastreados y el historial antes de publicar; revoca o rota cualquier secreto expuesto. Retira `ADMIN_SETUP_TOKEN` una vez inicializado el servidor y respalda la clave de cifrado por separado.
 
 ## Alcance actual
 
@@ -38,11 +40,12 @@ Google puede exigir publicar o verificar la aplicación OAuth y añadir usuarios
 - La búsqueda en APKCube requiere `APKCUBE_API_KEY` y consume créditos por petición, según su [API oficial](https://apkcube.com/api/v1/openapi.json). No se han implementado descargas desde Aptoide ni APKCube; la búsqueda autenticada de APKCube no se ha probado con una clave real.
 - Una página web no puede descubrir las apps instaladas en Android ni instalar APK automáticamente. La lista de guardadas es temporal y no representa las aplicaciones instaladas ni actualizaciones del dispositivo.
 - El flujo real con Google Drive necesita credenciales del propietario y todavía no se ha probado de extremo a extremo. Se requiere un proceso Node único con volumen privado persistente, no almacenamiento efímero ni múltiples réplicas.
-- Antes de exponerlo se necesitan límites de tráfico y abuso en un proxy, controles de cuota, verificación de integridad y una revisión de seguridad independiente. Un visitante puede consumir el almacenamiento del Drive compartido.
+- La búsqueda y el guardado son públicos tras la configuración: no hay control de acceso por visitante, que puede consumir el almacenamiento del Drive conectado. Los límites globales por proceso no sustituyen controles en un proxy. Antes de exponerlo se necesitan límites de tráfico y abuso, protección contra fuerza bruta, controles de cuota, verificación de integridad y una revisión de seguridad independiente.
 
 ## Comprobaciones
 
 ```bash
+npm test
 npm run typecheck
 npm run lint
 npm run build
