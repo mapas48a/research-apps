@@ -148,11 +148,22 @@ async function downloadApk(raw) {
   const addresses = await dns.lookup(url.hostname, { all: true, family: 4 });
   if (!addresses.length || addresses.some(a => !publicIp(a.address))) throw new ApiError(502, 'DNS no permitido');
   return new Promise((resolve, reject) => {
-    const request = https.get(url, { lookup: (_host, _options, cb) => cb(null, addresses[0].address, 4), timeout: 30000, headers: { 'accept-encoding': 'identity' } }, res => {
-      if (res.statusCode !== 200 || Number(res.headers['content-length'] || 0) > MAX_APK || (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity')) { res.resume(); reject(new ApiError(502, 'Descarga rechazada')); return; }
-      let size = 0; const chunks = []; res.on('data', chunk => { size += chunk.length; if (size > MAX_APK) { request.destroy(); reject(new ApiError(413, 'APK excede 50 MiB')); } else chunks.push(chunk); });
-      res.on('end', () => { const data = Buffer.concat(chunks); if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50) reject(new ApiError(400, 'El archivo no parece un APK ZIP')); else resolve(data); }); res.on('error', reject);
-    }); request.on('timeout', () => request.destroy(new Error('Download timeout'))); request.on('error', reject);
+    let request, settled = false;
+    const finish = (error, data) => {
+      if (settled) return;
+      settled = true; clearTimeout(deadline);
+      if (error) { request?.destroy(); reject(error); } else resolve(data);
+    };
+    const deadline = setTimeout(() => finish(new Error('Download timeout')), 120000);
+    try {
+      request = https.get(url, { lookup: (_host, _options, cb) => cb(null, addresses[0].address, 4), timeout: 30000, headers: { 'accept-encoding': 'identity' } }, res => {
+        if (res.statusCode !== 200 || Number(res.headers['content-length'] || 0) > MAX_APK || (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity')) { finish(new ApiError(502, 'Descarga rechazada')); return; }
+        let size = 0; const chunks = []; res.on('data', chunk => { size += chunk.length; if (size > MAX_APK) finish(new ApiError(413, 'APK excede 50 MiB')); else chunks.push(chunk); });
+        res.on('end', () => { const data = Buffer.concat(chunks); if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50) finish(new ApiError(400, 'El archivo no parece un APK ZIP')); else finish(null, data); });
+        res.on('error', finish); res.on('aborted', () => finish(new Error('Download aborted')));
+      });
+      request.on('timeout', () => finish(new Error('Download timeout'))); request.on('error', finish);
+    } catch (error) { finish(error); }
   });
 }
 export async function saveApk(req) {
