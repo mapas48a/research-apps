@@ -204,32 +204,45 @@ export async function saveApk(req) {
   if (!res.ok) throw new ApiError(502, 'Falló la subida a Google Drive'); const result = await res.json(); return { demo: false, saved: true, file: result };
   } finally { saving = false; }
 }
-export async function catalog(req) {
-  limit('catalog', 60); await requireConfigured(); const query = new URL(req.url).searchParams.get('q')?.trim() || '';
-  if (query.length < 2 || query.length > 100) throw new ApiError(400, 'q debe contener entre 2 y 100 caracteres');
-  if (process.env.BACKEND_DEMO === 'true') return { demo: true, source: 'demo', items: [{ id: 'org.example.demo', name: 'Ejemplo demo', description: 'Datos ficticios; no descargable', downloadUrl: null }] };
+async function searchFdroid(query) {
+  const url = new URL('https://search.f-droid.org/api/search_apps'); url.searchParams.set('q', query);
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
+  let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
+  if (!Array.isArray(data?.apps)) throw new ApiError(502, 'Respuesta de catálogo inválida');
+  const apps = data.apps.filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._]+\/?$/.test(x.url)).slice(0, 20);
+  return Promise.all(apps.map(async x => {
+    const id = new URL(x.url).pathname.split('/').filter(Boolean).pop();
+    let downloadUrl = null;
+    try { downloadUrl = await fdroidApk(id); } catch { /* Unavailable metadata means no actionable URL. */ }
+    return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl };
+  }));
+}
+async function searchAptoide(query) {
   // Aptoide's public search API; URLs from results are deliberately not trusted for uploads.
-  const source = new URL(req.url).searchParams.get('source') || 'aptoide';
-  if (source === 'fdroid') {
-    const url = new URL('https://search.f-droid.org/api/search_apps'); url.searchParams.set('q', query);
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
-    let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
-    if (!Array.isArray(data?.apps)) throw new ApiError(502, 'Respuesta de catálogo inválida');
-    const apps = data.apps.filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._]+\/?$/.test(x.url)).slice(0, 20);
-    const items = await Promise.all(apps.map(async x => {
-      const id = new URL(x.url).pathname.split('/').filter(Boolean).pop();
-      let downloadUrl = null;
-      try { downloadUrl = await fdroidApk(id); } catch { /* Unavailable metadata means no actionable URL. */ }
-      return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl };
-    }));
-    return { demo: false, source: 'fdroid', items };
-  }
-  if (source === 'apkcube') return searchApkCube(query);
-  if (source !== 'aptoide') throw new ApiError(400, 'Fuente no soportada');
   const url = new URL(`https://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(query)}/limit=20`);
   const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo Aptoide no disponible');
   let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
   const list = data?.datalist?.list; if (!Array.isArray(list)) throw new ApiError(502, 'Respuesta de catálogo inválida');
-  return { demo: false, source: 'aptoide', items: list.slice(0, 20).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({ id: x.package, name: x.name, description: '', downloadUrl: null })) };
+  return list.slice(0, 20).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({ id: x.package, name: x.name, description: '', downloadUrl: null }));
+}
+export async function catalog(req) {
+  limit('catalog', 60);
+  const params = new URL(req.url).searchParams; const source = params.get('source');
+  let query = params.get('q')?.trim() || '';
+  // Without an explicit source the catalog merges every working provider and lists featured apps for an empty query.
+  if (!source && !query) query = 'app';
+  if (query.length < 2 || query.length > 100) throw new ApiError(400, 'q debe contener entre 2 y 100 caracteres');
+  if (process.env.BACKEND_DEMO === 'true') return { demo: true, source: 'demo', items: [{ id: 'org.example.demo', name: 'Ejemplo demo', description: 'Datos ficticios; no descargable', downloadUrl: null }] };
+  if (!source) {
+    const results = await Promise.allSettled([searchFdroid(query), searchAptoide(query)]);
+    if (results.every(r => r.status === 'rejected')) throw new ApiError(502, 'Catálogo no disponible');
+    const seen = new Set(); const items = [];
+    for (const r of results) if (r.status === 'fulfilled') for (const item of r.value) if (!seen.has(item.id)) { seen.add(item.id); items.push(item); }
+    return { demo: false, source: 'all', items: items.slice(0, 40) };
+  }
+  if (source === 'fdroid') return { demo: false, source: 'fdroid', items: await searchFdroid(query) };
+  if (source === 'apkcube') return searchApkCube(query);
+  if (source !== 'aptoide') throw new ApiError(400, 'Fuente no soportada');
+  return { demo: false, source: 'aptoide', items: await searchAptoide(query) };
 }
 export function handle(fn) { return async req => { try { const result = await fn(req); return result instanceof Response ? result : Response.json(result, { headers: { 'Cache-Control': 'no-store' } }); } catch (error) { const status = error instanceof ApiError ? error.status : 500; return Response.json({ error: status === 500 ? 'Error interno' : error.message }, { status, headers: { 'Cache-Control': 'no-store' } }); } }; }

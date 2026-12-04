@@ -7,8 +7,6 @@ type Props = {
   visible: App[];
   query: string;
   setQuery: (value: string) => void;
-  source: string;
-  setSource: (value: string) => void;
   category: string;
   setCategory: (value: string) => void;
   saved: string[];
@@ -27,8 +25,6 @@ export function Catalog({
   visible,
   query,
   setQuery,
-  source,
-  setSource,
   category,
   setCategory,
   saved,
@@ -85,18 +81,6 @@ export function Catalog({
           />
           <span className="hidden text-[11px] text-[#bbb7c3] min-[700px]:block">⌘ K</span>
         </form>
-        <label className="mt-3 block text-xs font-semibold text-[#625f70] min-[700px]:mt-0" htmlFor="source">Fuente</label>
-        <select
-          className="mt-1 min-h-11 w-full rounded-lg border border-[#d8d5e0] bg-white px-3 text-sm min-[700px]:mt-0 min-[700px]:w-auto"
-          id="source"
-          value={source}
-          onChange={(event) => setSource(event.target.value)}
-        >
-          <option value="fdroid">F-Droid</option>
-          <option value="aptoide">Aptoide</option>
-          <option value="apkcube">APKCube (requiere clave)</option>
-          <option value="uptodown">Uptodown (sitio externo)</option>
-        </select>
         <div className="-mx-[18px] mt-[17px] flex gap-[7px] overflow-auto px-[18px] pb-[7px] [scrollbar-width:none] min-[700px]:m-0 min-[700px]:px-0 min-[700px]:pb-[5px]" aria-label="Filtrar por categoría">
           {categories.map((item) => (
             <button
@@ -115,25 +99,7 @@ export function Catalog({
           {notice}
         </p>
       )}
-      {!demo && source === "uptodown" ? (
-        <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">
-          <h3 className="my-[1em] font-[Outfit,sans-serif] text-[18px] font-semibold text-[var(--ink)]">Buscar en Uptodown</h3>
-          <p className="my-[1em]">
-            La búsqueda se abre en el sitio externo. No está integrada con
-            Google Drive.
-          </p>
-          {query.trim().length >= 3 && (
-            <a
-              className="mt-[15px] flex items-center gap-[7px] text-[11px] font-bold text-[#6f5cc2] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-              href={`https://en.uptodown.com/android/search?query=${encodeURIComponent(query.trim().slice(0, 39))}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Abrir búsqueda en Uptodown
-            </a>
-          )}
-        </div>
-      ) : !demo && query.trim().length < 2 ? (
+      {!demo && query.trim().length === 1 ? (
         <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">
           Escribe al menos dos caracteres para buscar aplicaciones.
         </div>

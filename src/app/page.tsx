@@ -19,7 +19,6 @@ import {
 export default function Home() {
   const [view, setView] = useState<View>("catalog");
   const [query, setQuery] = useState("");
-  const [source, setSource] = useState("fdroid");
   const [category, setCategory] = useState("Todas");
   const [apps, setApps] = useState<App[]>([]);
   const [demo, setDemo] = useState(false);
@@ -70,12 +69,12 @@ export default function Home() {
       .catch(() => setStatus(null));
   }, []);
   useEffect(() => {
-    if (demo || source === "uptodown" || query.trim().length < 2) return;
+    if (demo || query.trim().length === 1) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
       setError("");
-      request(`/api/catalog?q=${encodeURIComponent(query)}&source=${source}`, {
+      request(`/api/catalog?q=${encodeURIComponent(query.trim())}`, {
         signal: controller.signal,
       })
         .then((data) => {
@@ -105,7 +104,7 @@ export default function Home() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, demo, source]);
+  }, [query, demo]);
   const visible = (
     demo
       ? demoApps.filter((app) =>
@@ -271,8 +270,6 @@ export default function Home() {
                 visible={visible}
                 query={query}
                 setQuery={setQuery}
-                source={source}
-                setSource={setSource}
                 category={category}
                 setCategory={setCategory}
                 saved={saved}

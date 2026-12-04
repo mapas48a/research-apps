@@ -55,6 +55,28 @@ test('integración de proveedores con respuestas simuladas', async t => {
     ] });
   });
 
+  await t.test('sin fuente combina F-Droid y Aptoide, deduplica y tolera un proveedor caído', async () => {
+    const queries = [];
+    let aptoideDown = false;
+    globalThis.fetch = async input => {
+      const url = new URL(input);
+      if (url.hostname === 'search.f-droid.org') { queries.push(url.searchParams.get('q')); return json({ apps: [{ name: 'Dup', url: 'https://f-droid.org/en/packages/org.dup/' }] }); }
+      if (url.hostname === 'f-droid.org') return json({ packageName: 'org.dup', suggestedVersionCode: 1, packages: [{ versionCode: 1 }] });
+      if (aptoideDown) return new Response('x', { status: 500 });
+      return json({ datalist: { list: [{ package: 'org.dup', name: 'Dup Aptoide' }, { package: 'org.only', name: 'Only' }] } });
+    };
+    const response = await catalog(new Request(`${origin}/api/catalog`));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.source, 'all');
+    assert.deepEqual(body.items.map(item => item.id), ['org.dup', 'org.only']);
+    assert.equal(body.items[0].downloadUrl, 'https://f-droid.org/repo/org.dup_1.apk');
+    assert.equal(queries[0], 'app');
+    aptoideDown = true;
+    const partial = await catalog(new Request(`${origin}/api/catalog?q=dup`));
+    assert.deepEqual((await partial.json()).items.map(item => item.id), ['org.dup']);
+  });
+
   await t.test('F-Droid conserva el resultado sin enlace ante fallo de metadatos', async () => {
     globalThis.fetch = async input => new URL(input).hostname === 'search.f-droid.org'
       ? json({ apps: [{ name: 'Unavailable', url: 'https://f-droid.org/en/packages/org.example.app/' }] })

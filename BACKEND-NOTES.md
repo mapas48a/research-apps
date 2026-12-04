@@ -26,7 +26,7 @@ JSON UTF-8; errores `{ "error": "mensaje" }` con estado HTTP apropiado. Respuest
 | POST `/api/admin/setup` | `{setupToken,username,password}`; usuario 3–64 caracteres alfanuméricos, punto, guion o guion bajo; contraseña mínimo 12 caracteres, máximo 1024 bytes | `{configured:true}`; 409 si ya configurado |
 | POST `/api/admin/login` | `{username,password}` | `{authenticated:true}` y cookie de sesión |
 | POST `/api/admin/logout` | — | `{authenticated:false}` y borra cookie |
-| GET `/api/catalog?q=...&source=aptoide` | Público tras configurar; `q` 2–100 caracteres; `source` opcional: `aptoide`, `fdroid` o `apkcube` | `{demo,source,items:[{id,name,description,downloadUrl}]}`; hasta 20 resultados; F-Droid incluye URL de la versión recomendada si hay metadatos válidos; Aptoide devuelve null |
+| GET `/api/catalog?q=...&source=aptoide` | Público, sin requerir configuración previa; `q` 2–100 caracteres (vacío lista destacados); sin `source` combina F-Droid y Aptoide; `source` opcional: `aptoide`, `fdroid` o `apkcube` | `{demo,source,items:[{id,name,description,downloadUrl}]}`; hasta 20 resultados por fuente (40 combinados); F-Droid incluye URL de la versión recomendada si hay metadatos válidos; Aptoide devuelve null |
 | POST `/api/drive/connect` | Autenticado | `{url}`; navegar a la URL devuelta para autorizar Google |
 | GET `/api/drive/callback` | Redirección de Google con `code` y `state` | Redirección 303 a `/?drive=connected`, o JSON de error |
 | POST `/api/drive/save` | Público tras configurar; `{url}` | `{demo:false,saved:true,file:{id,name,size}}`, o demo `{demo:true,saved:false,message}` |

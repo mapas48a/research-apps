@@ -51,7 +51,7 @@ test('API admin, bootstrap, origen y demo sin servicios externos', async t => {
   await t.test('estado inicial y acceso antes de configurar', async () => {
     assert.deepEqual((await json(status, request('/api/admin/status'), 200)).body,
       { configured: false, authenticated: false, driveConnected: false, demo: true });
-    await json(catalog, request('/api/catalog?q=demo'), 503);
+    await json(catalog, request('/api/catalog?q=demo'), 200);
   });
 
   await t.test('bootstrap valida origen, JSON, token y credenciales', async () => {
