@@ -71,6 +71,15 @@ test('integración de proveedores con respuestas simuladas', async t => {
     assert.equal((await search('fdroid')).status, 502);
   });
 
+  for (const source of ['fdroid', 'aptoide']) {
+    await t.test(`${source} rechaza JSON malformado del catálogo`, async () => {
+      globalThis.fetch = async () => new Response('{', { status: 200 });
+      const response = await search(source);
+      assert.equal(response.status, 502);
+      assert.deepEqual(await response.json(), { error: 'Respuesta de catálogo inválida' });
+    });
+  }
+
   await t.test('APKCube envía búsqueda autenticada y normaliza resultados', async () => {
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);

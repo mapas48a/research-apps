@@ -193,7 +193,8 @@ export async function catalog(req) {
   if (source === 'fdroid') {
     const url = new URL('https://search.f-droid.org/api/search_apps'); url.searchParams.set('q', query);
     const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
-    const data = await res.json(); if (!Array.isArray(data?.apps)) throw new ApiError(502, 'Respuesta de catálogo inválida');
+    let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
+    if (!Array.isArray(data?.apps)) throw new ApiError(502, 'Respuesta de catálogo inválida');
     const apps = data.apps.filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._]+\/?$/.test(x.url)).slice(0, 20);
     const items = await Promise.all(apps.map(async x => {
       const id = new URL(x.url).pathname.split('/').filter(Boolean).pop();
@@ -207,7 +208,8 @@ export async function catalog(req) {
   if (source !== 'aptoide') throw new ApiError(400, 'Fuente no soportada');
   const url = new URL(`https://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(query)}/limit=20`);
   const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo Aptoide no disponible');
-  const data = await res.json(); const list = data?.datalist?.list; if (!Array.isArray(list)) throw new ApiError(502, 'Respuesta de catálogo inválida');
+  let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
+  const list = data?.datalist?.list; if (!Array.isArray(list)) throw new ApiError(502, 'Respuesta de catálogo inválida');
   return { demo: false, source: 'aptoide', items: list.slice(0, 20).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({ id: x.package, name: x.name, description: '', downloadUrl: null })) };
 }
 export function handle(fn) { return async req => { try { const result = await fn(req); return result instanceof Response ? result : Response.json(result, { headers: { 'Cache-Control': 'no-store' } }); } catch (error) { const status = error instanceof ApiError ? error.status : 500; return Response.json({ error: status === 500 ? 'Error interno' : error.message }, { status, headers: { 'Cache-Control': 'no-store' } }); } }; }
