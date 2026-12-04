@@ -1,5 +1,5 @@
 @media (pointer: coarse) {
-  button, select, input:not([type="checkbox"], [type="radio"]), a.download {
+  button, select, input:not([type="checkbox"], [type="radio"]) {
     min-block-size: 44px;
     min-inline-size: 44px;
   }

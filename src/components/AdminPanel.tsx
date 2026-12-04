@@ -12,26 +12,26 @@ type Props = {
 
 export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
   return (
-    <section className="admin-panel">
-      <div className="section-kicker">
+    <section className="mx-auto mt-[30px] mb-[60px] max-w-[570px]">
+      <div className="flex items-center gap-[7px] text-[10px] font-bold tracking-[1.1px] text-[#938cab]">
         <LockKeyhole size={16} /> Acceso privado
       </div>
-      <h1>Administración</h1>
-      <p className="intro">
+      <h1 className="mt-[22px] mb-[14px] font-display text-[42px] leading-[1.08] font-semibold tracking-[-2px]">Administración</h1>
+      <p className="m-0 text-[13px] leading-[1.6] text-[#807e8e]">
         Configura y administra tu biblioteca desde un solo lugar.
       </p>
       {status?.authenticated ? (
-        <div className="auth-box">
+        <div className="mt-[30px] rounded-[16px] border border-[#eeedf3] bg-white p-[26px]">
           <ShieldCheck size={30} />
-          <h2>Sesión iniciada</h2>
-          <p>
+          <h2 className="mb-[8px] font-display text-[23px] leading-[normal] font-semibold">Sesión iniciada</h2>
+          <p className="my-[1em] leading-[1.6] text-[#807e8e]">
             Ya tienes acceso a la administración.{" "}
             {status.driveConnected
               ? "Google Drive está conectado."
               : "Conecta Google Drive para guardar APK."}
           </p>
           <button
-            className="primary-button"
+            className="inline-flex min-h-[46px] items-center justify-center gap-[22px] rounded-[9px] border-0 bg-[#7462c7] px-[18px] py-[14px] text-[12px] font-bold text-white"
             onClick={async () => {
               try {
                 const data = await request("/api/drive/connect", {
@@ -57,6 +57,7 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
             Conectar Google Drive <ArrowRight size={17} />
           </button>
           <form
+            className="mt-[24px] flex flex-col"
             action="/api/drive/save"
             method="post"
             onSubmit={async (event) => {
@@ -85,36 +86,38 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
               }
             }}
           >
-            <label htmlFor="apk-url">URL directa del APK de F-Droid</label>
+            <label className="mb-[8px] text-[12px] font-bold" htmlFor="apk-url">URL directa del APK de F-Droid</label>
             <input
+              className="mb-[18px] min-h-[48px] rounded-[8px] border border-[#d8d5e0] p-[12px] text-[16px]"
               id="apk-url"
               name="url"
               type="url"
               placeholder="https://f-droid.org/repo/…apk"
               required
             />
-            <button className="primary-button">Guardar APK en Drive</button>
+            <button className="inline-flex min-h-[46px] items-center justify-center gap-[22px] rounded-[9px] border-0 bg-[#7462c7] px-[18px] py-[14px] text-[12px] font-bold text-white">Guardar APK en Drive</button>
           </form>
         </div>
       ) : (
-        <div className="auth-box">
-          <h2>
+        <div className="mt-[30px] rounded-[16px] border border-[#eeedf3] bg-white p-[26px]">
+          <h2 className="mb-[8px] font-display text-[23px] leading-[normal] font-semibold">
             {status?.configured === false
               ? "Configura tu cuenta"
               : "Bienvenido de nuevo"}
           </h2>
-          <p>
+          <p className="my-[1em] leading-[1.6] text-[#807e8e]">
             {status?.configured === false
               ? "Crea la cuenta inicial de administración."
               : "Inicia sesión para acceder a la administración."}
           </p>
           {status === null && (
-            <p className="warning">
+            <p className="my-[1em] rounded-[8px] bg-[#f2effc] p-[12px] text-[12px] leading-[1.6] text-[#807e8e]">
               No se pudo comprobar el estado de configuración. Puedes intentar
               iniciar sesión.
             </p>
           )}
           <form
+            className="mt-[24px] flex flex-col"
             action={
               status?.configured === false
                 ? "/api/admin/setup"
@@ -125,8 +128,9 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
           >
             {status?.configured === false && (
               <>
-                <label htmlFor="setupToken">Token de configuración</label>
+                <label className="mb-[8px] text-[12px] font-bold" htmlFor="setupToken">Token de configuración</label>
                 <input
+                  className="mb-[18px] min-h-[48px] rounded-[8px] border border-[#d8d5e0] p-[12px] text-[16px]"
                   id="setupToken"
                   name="setupToken"
                   type="password"
@@ -136,16 +140,18 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
                 />
               </>
             )}
-            <label htmlFor="username">Usuario</label>
+            <label className="mb-[8px] text-[12px] font-bold" htmlFor="username">Usuario</label>
             <input
+              className="mb-[18px] min-h-[48px] rounded-[8px] border border-[#d8d5e0] p-[12px] text-[16px]"
               id="username"
               name="username"
               autoComplete="username"
               required
               placeholder="Tu usuario"
             />
-            <label htmlFor="password">Contraseña</label>
+            <label className="mb-[8px] text-[12px] font-bold" htmlFor="password">Contraseña</label>
             <input
+              className="mb-[18px] min-h-[48px] rounded-[8px] border border-[#d8d5e0] p-[12px] text-[16px]"
               id="password"
               name="password"
               type="password"
@@ -157,7 +163,7 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
               required
               placeholder="Tu contraseña"
             />
-            <button className="primary-button" disabled={busy}>
+            <button className="inline-flex min-h-[46px] items-center justify-center gap-[22px] rounded-[9px] border-0 bg-[#7462c7] px-[18px] py-[14px] text-[12px] font-bold text-white" disabled={busy}>
               {busy
                 ? "Un momento…"
                 : status?.configured === false
@@ -169,7 +175,7 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
         </div>
       )}
       {notice && (
-        <p className="notice" role="status">
+        <p className="my-[1em] rounded-[8px] bg-[#f2effc] p-[12px] text-[12px] text-[#65569c]" role="status">
           {notice}
         </p>
       )}

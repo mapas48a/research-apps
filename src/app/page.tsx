@@ -179,20 +179,21 @@ export default function Home() {
     }
   }
   return (
-    <div className="shell">
+    <div className="min-h-dvh min-[1050px]:grid min-[1050px]:grid-cols-[220px_minmax(0,1fr)]">
       <Sidebar view={view} setView={setView} setNotice={setNotice} />
-      <main className="main" id="inicio">
+      <main className="min-w-0" id="inicio">
         <Topbar setView={setView} setNotice={setNotice} />
-        <div className="content">
+        <div className="mx-auto max-w-[1440px] px-[18px] pt-5 pb-10 min-[700px]:px-9 min-[700px]:pt-[30px] min-[700px]:pb-[45px] min-[1050px]:px-10 min-[1050px]:pt-8 min-[1050px]:pb-[50px]">
           {" "}
           {(demo || backendDemo) && (
-            <div className="demo-banner">
-              <span>
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] bg-[#fff4d9] px-[15px] py-3 text-xs leading-normal text-[#6c5426]">
+              <span className="flex flex-wrap items-center gap-1.5">
                 <Sparkles size={17} /> <strong>Estás en modo demo.</strong> Los
                 datos son de demostración; no representan operaciones reales.
               </span>
               {demo && (
                 <button
+                  className="bg-transparent p-2 text-inherit"
                   onClick={() => {
                     setDemo(false);
                     setSaved([]);
@@ -205,15 +206,15 @@ export default function Home() {
             </div>
           )}
           {status?.configured === false && view !== "admin" && !demo && (
-            <section className="auth-box">
-              <h2>Configura la administración</h2>
-              <p>
+            <section className="mt-[30px] rounded-2xl border border-[#eeedf3] bg-white p-[26px]">
+              <h2 className="mb-2 font-display text-[23px] font-semibold">Configura la administración</h2>
+              <p className="my-[1em] leading-[1.6] text-[#807e8e]">
                 Esta biblioteca aún no tiene una cuenta de administrador.
                 Configúrala para comenzar o explora la demostración.
               </p>
               <button
                 type="button"
-                className="primary-button"
+                className="mt-[14px] inline-flex min-h-[46px] items-center gap-[22px] rounded-[9px] bg-[#7462c7] px-[18px] py-[14px] text-xs font-bold text-white"
                 onClick={() => {
                   setView("admin");
                   setNotice("");
@@ -223,7 +224,7 @@ export default function Home() {
               </button>
               <button
                 type="button"
-                className="text-button"
+                className="inline-flex items-center gap-2 bg-transparent p-[10px] font-bold text-[#7060c8]"
                 onClick={chooseDemo}
               >
                 Explorar el modo demo <ArrowRight size={16} />
@@ -269,7 +270,7 @@ export default function Home() {
             </>
           )}
         </div>
-        <footer>
+        <footer className="flex justify-between px-5 pb-[100px] text-[11px] text-[#aaa6b4] min-[700px]:px-9 min-[700px]:pb-[30px]">
           © Apkoteca <span>Una biblioteca para curiosos.</span>
         </footer>
       </main>
