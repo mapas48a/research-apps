@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+.data/
+.backend-data/
+data/
+coverage/
+# Habilidades instaladas localmente mediante autoskills
+.agents/
+.claude/
+.codebuddy/
+.continue/
+.junie/
+.kiro/
