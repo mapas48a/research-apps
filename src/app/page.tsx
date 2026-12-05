@@ -172,6 +172,11 @@ export default function Home() {
     setNotice("");
     const form = new FormData(event.currentTarget);
     const setup = status?.configured === false;
+    if (setup && form.get("password") !== form.get("passwordConfirm")) {
+      setNotice("Las contraseñas no coinciden.");
+      setBusy(false);
+      return;
+    }
     try {
       await request(setup ? "/api/admin/setup" : "/api/admin/login", {
         method: "POST",
@@ -200,6 +205,22 @@ export default function Home() {
           ? "Administración configurada. Inicia sesión para continuar."
           : "Sesión iniciada.",
       );
+      if (!setup) {
+        const current = (await request("/api/admin/status")) as Status;
+        setStatus(current);
+        if (!current.driveConnected) {
+          setNotice("Redirigiendo a Google para conectar Drive…");
+          const data = await request("/api/drive/connect", { method: "POST" });
+          if (
+            typeof data === "object" &&
+            data !== null &&
+            "url" in data &&
+            typeof data.url === "string"
+          )
+            window.location.assign(data.url);
+          else throw new Error("No se recibió la dirección de conexión.");
+        }
+      }
     } catch (err) {
       setNotice(
         err instanceof Error ? err.message : "No se pudo iniciar sesión.",

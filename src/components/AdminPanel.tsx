@@ -163,6 +163,20 @@ export function AdminPanel({ status, busy, notice, setNotice, auth }: Props) {
               required
               placeholder="Tu contraseña"
             />
+            {status?.configured === false && (
+              <>
+                <label className="mb-[8px] text-[12px] font-bold" htmlFor="passwordConfirm">Repite la contraseña</label>
+                <input
+                  className="mb-[18px] min-h-[48px] rounded-[8px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] p-[12px] text-[16px]"
+                  id="passwordConfirm"
+                  name="passwordConfirm"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  placeholder="Repite tu contraseña"
+                />
+              </>
+            )}
             <button className="inline-flex min-h-[46px] items-center justify-center gap-[22px] rounded-[9px] border-0 bg-[var(--accent)] px-[18px] py-[14px] text-[12px] font-bold text-[var(--accent-ink)]" disabled={busy}>
               {busy
                 ? "Un momento…"
