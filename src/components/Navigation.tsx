@@ -21,7 +21,7 @@ const navButton = (active: boolean) =>
 
 export function Sidebar({ view, setView, setNotice }: Props) {
   return (
-    <aside className="hidden min-[1050px]:flex min-[1050px]:min-h-screen min-[1050px]:flex-col min-[1050px]:border-r min-[1050px]:border-[var(--line)] min-[1050px]:bg-[var(--surface)] min-[1050px]:px-[18px] min-[1050px]:py-[29px]">
+    <aside className="hidden min-[1050px]:sticky min-[1050px]:top-0 min-[1050px]:flex min-[1050px]:h-screen min-[1050px]:self-start min-[1050px]:flex-col min-[1050px]:overflow-y-auto min-[1050px]:border-r min-[1050px]:border-[var(--line)] min-[1050px]:bg-[var(--surface)] min-[1050px]:px-[18px] min-[1050px]:py-[29px]">
       <a className="px-[8px] font-[Outfit,sans-serif] text-[24px] font-bold tracking-[-1px]" href="#inicio" onClick={() => setView("catalog")}>
         Research Apps
       </a>

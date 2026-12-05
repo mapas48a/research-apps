@@ -17,7 +17,7 @@ export function Hero({ onCategory }: Props) {
       <h1 className="mx-auto mt-3 mb-0 max-w-[820px] font-[Outfit,sans-serif] text-[clamp(40px,7.5vw,84px)] leading-[1.02] font-semibold tracking-[-0.035em] text-[var(--ink)]">
         Encuentra la app
         <br />
-        <span className="bg-gradient-to-r from-[var(--accent)] to-[#d1699a] bg-clip-text text-transparent">
+        <span className="bg-gradient-to-r from-[var(--accent)] to-[#19b4e6] bg-clip-text text-transparent">
           que necesitas.
         </span>
       </h1>

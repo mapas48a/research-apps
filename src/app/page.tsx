@@ -244,7 +244,7 @@ export default function Home() {
             )}
           </div>
           {(demo || backendDemo) && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] bg-[#fff4d9] px-[15px] py-3 text-xs leading-normal text-[#6c5426] dark:bg-[#3a3016] dark:text-[#f1d98f]">
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] bg-[var(--accent-soft)] px-[15px] py-3 text-xs leading-normal text-[var(--accent)]">
               <span className="flex flex-wrap items-center gap-1.5">
                 <Info size={17} /> <strong>Estás en modo demo.</strong> Los
                 datos son de demostración; no representan operaciones reales.
