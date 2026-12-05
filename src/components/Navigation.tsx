@@ -2,11 +2,12 @@ import {
   Bookmark,
   ChevronRight,
   Compass,
-  Layers3,
   LockKeyhole,
+  Moon,
   Settings2,
-  Sparkles,
+  Sun,
 } from "lucide-react";
+import type { Theme } from "@/components/useTheme";
 import type { View } from "@/lib/client-catalog";
 
 type Props = {
@@ -15,33 +16,25 @@ type Props = {
   setNotice: (notice: string) => void;
 };
 
+const navButton = (active: boolean) =>
+  `flex items-center gap-[12px] rounded-[9px] border-0 p-[13px] text-left text-[12px] font-semibold ${active ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-transparent text-[var(--muted)]"}`;
+
 export function Sidebar({ view, setView, setNotice }: Props) {
   return (
-    <aside className="hidden min-[1050px]:flex min-[1050px]:min-h-screen min-[1050px]:flex-col min-[1050px]:border-r min-[1050px]:border-[var(--line)] min-[1050px]:bg-white min-[1050px]:px-[18px] min-[1050px]:py-[29px]">
-      <a className="flex items-center gap-[10px] px-[8px] font-[Outfit,sans-serif] text-[24px] font-bold tracking-[-1px]" href="#inicio" onClick={() => setView("catalog")}>
-        <span className="grid h-[37px] w-[37px] place-items-center rounded-[12px] bg-[#7461c9] text-white">
-          <Layers3 size={22} />
-        </span>
-        <span>
-          apkoteca<small className="mt-[3px] block font-[DM_Sans,sans-serif] text-[9px] font-normal tracking-[0] text-[#aaa6b3]">Un mundo por descubrir</small>
-        </span>
+    <aside className="hidden min-[1050px]:flex min-[1050px]:min-h-screen min-[1050px]:flex-col min-[1050px]:border-r min-[1050px]:border-[var(--line)] min-[1050px]:bg-[var(--surface)] min-[1050px]:px-[18px] min-[1050px]:py-[29px]">
+      <a className="px-[8px] font-[Outfit,sans-serif] text-[24px] font-bold tracking-[-1px]" href="#inicio" onClick={() => setView("catalog")}>
+        Research Apps
       </a>
-      <div className="mx-[12px] mt-[58px] mb-[14px] text-[10px] font-bold text-[#b4b0bd]">Tu espacio</div>
+      <div className="mx-[12px] mt-[58px] mb-[14px] text-[10px] font-bold text-[var(--muted)]">Tu espacio</div>
       <nav className="grid gap-[5px]" aria-label="Navegación principal">
-        <button
-          className={`flex items-center gap-[12px] rounded-[9px] border-0 p-[13px] text-left text-[12px] font-semibold ${view === "catalog" ? "bg-[#f0edf9] text-[#7462c7]" : "bg-transparent text-[#92909e]"}`}
-          onClick={() => setView("catalog")}
-        >
+        <button className={navButton(view === "catalog")} onClick={() => setView("catalog")}>
           <Compass size={19} /> Explorar
         </button>
-        <button
-          className={`flex items-center gap-[12px] rounded-[9px] border-0 p-[13px] text-left text-[12px] font-semibold ${view === "saved" ? "bg-[#f0edf9] text-[#7462c7]" : "bg-transparent text-[#92909e]"}`}
-          onClick={() => setView("saved")}
-        >
+        <button className={navButton(view === "saved")} onClick={() => setView("saved")}>
           <Bookmark size={19} /> Guardadas
         </button>
         <button
-          className={`flex items-center gap-[12px] rounded-[9px] border-0 p-[13px] text-left text-[12px] font-semibold ${view === "admin" ? "bg-[#f0edf9] text-[#7462c7]" : "bg-transparent text-[#92909e]"}`}
+          className={navButton(view === "admin")}
           onClick={() => {
             setView("admin");
             setNotice("");
@@ -50,81 +43,67 @@ export function Sidebar({ view, setView, setNotice }: Props) {
           <Settings2 size={19} /> Administración
         </button>
       </nav>
-      <div className="mt-auto px-[9px] pt-[40px]">
-        <div className="flex h-[105px] items-start justify-between rounded-[13px] bg-[#eeeaf9] p-[18px] text-[#8c7ac9]">
-          <Sparkles size={23} />
-          <span className="text-[11px] leading-[1.5]">
-            Un poco de
-            <br />
-            <strong>todo para ti.</strong>
-          </span>
-        </div>
-        <p className="my-[1em] text-[11px] leading-[1.6] text-[#a7a2b1]">
-          Tu próxima app favorita
-          <br />
-          podría estar aquí.
-        </p>
-        <span className="mt-[40px] flex justify-between border-t border-[var(--line)] pt-[20px] text-[10px] text-[#b4afbd]">
-          Hecho para Android <span className="text-[#a999df]">✳</span>
-        </span>
-      </div>
+      <span className="mt-auto block border-t border-[var(--line)] px-[9px] pt-[20px] text-[10px] text-[var(--muted)]">
+        Hecho para Android
+      </span>
     </aside>
   );
 }
 
 export function Topbar({
+  theme,
+  toggleTheme,
   setView,
   setNotice,
-}: Pick<Props, "setView" | "setNotice">) {
+}: Pick<Props, "setView" | "setNotice"> & { theme: Theme; toggleTheme: () => void }) {
   return (
-    <header className="flex h-[74px] items-center justify-between border-b border-[var(--line)] bg-white px-[22px] min-[1050px]:px-[36px]">
-      <div className="flex items-center gap-[10px] font-[Outfit,sans-serif] text-[23px] font-bold tracking-[-1px] min-[1050px]:hidden">
-        <span className="grid h-[37px] w-[37px] place-items-center rounded-[12px] bg-[#7461c9] text-white">
-          <Layers3 size={20} />
-        </span>
-        <strong>apkoteca</strong>
+    <header className="flex h-[74px] items-center justify-between border-b border-[var(--line)] bg-[var(--surface)] px-[22px] min-[1050px]:px-[36px]">
+      <div className="font-[Outfit,sans-serif] text-[23px] font-bold tracking-[-1px] min-[1050px]:hidden">
+        Research Apps
       </div>
-      <div className="hidden text-[12px] text-[#858291] min-[1050px]:block">
-        <span className="mr-[8px] inline-block h-[7px] w-[7px] rounded-full bg-[#9ec99c]" /> Un espacio para descubrir
+      <div className="hidden text-[12px] text-[var(--muted)] min-[1050px]:block">
+        Catálogo Android con Google Drive
       </div>
-      <button
-        className="flex items-center gap-[9px] border-0 bg-transparent text-[12px] text-[#625f70]"
-        onClick={() => {
-          setView("admin");
-          setNotice("");
-        }}
-      >
-        <span className="grid h-[36px] w-[36px] place-items-center rounded-full bg-[#f3f1fa] text-[#7462bd]">
-          <LockKeyhole size={15} />
-        </span>
-        <span className="hidden min-[700px]:block">Administración</span>
-        <ChevronRight className="hidden min-[700px]:block" size={16} />
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          className="grid h-[40px] w-[40px] place-items-center rounded-full border-0 bg-[var(--surface-2)] text-[var(--ink)]"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
+        >
+          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <button
+          className="flex items-center gap-[9px] border-0 bg-transparent text-[12px] text-[var(--muted)]"
+          onClick={() => {
+            setView("admin");
+            setNotice("");
+          }}
+        >
+          <span className="grid h-[36px] w-[36px] place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+            <LockKeyhole size={15} />
+          </span>
+          <span className="hidden min-[700px]:block">Administración</span>
+          <ChevronRight className="hidden min-[700px]:block" size={16} />
+        </button>
+      </div>
     </header>
   );
 }
 
 export function MobileNav({ view, setView }: Pick<Props, "view" | "setView">) {
+  const item = (active: boolean) =>
+    `grid min-h-[49px] min-w-[80px] justify-items-center gap-[4px] border-0 bg-transparent p-[5px] text-[10px] ${active ? "text-[var(--accent)]" : "text-[var(--muted)]"}`;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-[5] flex justify-around border-t border-[var(--line)] bg-white pt-[7px] pb-[max(7px,env(safe-area-inset-bottom))] min-[700px]:hidden" aria-label="Navegación móvil">
-      <button
-        className={`grid min-h-[49px] min-w-[80px] justify-items-center gap-[4px] border-0 bg-transparent p-[5px] text-[10px] ${view === "catalog" ? "text-[#7462c7]" : "text-[#a29eac]"}`}
-        onClick={() => setView("catalog")}
-      >
+    <nav className="fixed inset-x-0 bottom-0 z-[5] flex justify-around border-t border-[var(--line)] bg-[var(--surface)] pt-[7px] pb-[max(7px,env(safe-area-inset-bottom))] min-[700px]:hidden" aria-label="Navegación móvil">
+      <button className={item(view === "catalog")} onClick={() => setView("catalog")}>
         <Compass size={20} />
         Explorar
       </button>
-      <button
-        className={`grid min-h-[49px] min-w-[80px] justify-items-center gap-[4px] border-0 bg-transparent p-[5px] text-[10px] ${view === "saved" ? "text-[#7462c7]" : "text-[#a29eac]"}`}
-        onClick={() => setView("saved")}
-      >
+      <button className={item(view === "saved")} onClick={() => setView("saved")}>
         <Bookmark size={20} />
         Guardadas
       </button>
-      <button
-        className={`grid min-h-[49px] min-w-[80px] justify-items-center gap-[4px] border-0 bg-transparent p-[5px] text-[10px] ${view === "admin" ? "text-[#7462c7]" : "text-[#a29eac]"}`}
-        onClick={() => setView("admin")}
-      >
+      <button className={item(view === "admin")} onClick={() => setView("admin")}>
         <Settings2 size={20} />
         Administrar
       </button>

@@ -1,7 +1,10 @@
 import { AppCard } from "@/components/AppCard";
 import { CatalogSkeleton } from "@/components/CatalogSkeleton";
-import { ArrowRight, Grid2X2, Search } from "lucide-react";
+import { ArrowRight, ChevronRight, Search } from "lucide-react";
+import { categoryIcons } from "@/components/categoryIcons";
 import { categories, type App, type View } from "@/lib/client-catalog";
+
+const SECTION_LIMIT = 4;
 
 type Props = {
   view: View;
@@ -12,14 +15,16 @@ type Props = {
   setCategory: (value: string) => void;
   saved: string[];
   demo: boolean;
-  backendDemo: boolean;
   loading: boolean;
   error: string;
   notice: string;
-  setNotice: (value: string) => void;
   chooseDemo: () => void;
   save: (app: App) => void;
+  open: (app: App) => void;
 };
+
+const panel = "mt-5 rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-8 text-center text-[var(--muted)]";
+const linkButton = "inline-flex items-center gap-2 border-0 bg-transparent p-[10px] font-bold text-[var(--accent)]";
 
 export function Catalog({
   view,
@@ -30,25 +35,31 @@ export function Catalog({
   setCategory,
   saved,
   demo,
-  backendDemo,
   loading,
   error,
   notice,
-  setNotice,
   chooseDemo,
   save,
+  open,
 }: Props) {
+  const grouped = view === "catalog" && category === "Todas" && query.trim() === "";
+  const known = categories.filter((name) => name !== "Todas");
+  const others = [...new Set(visible.map((app) => app.category))].filter((name) => !known.includes(name));
+  const sections = [...known, ...others]
+    .map((name) => ({ name, apps: visible.filter((app) => app.category === name) }))
+    .filter((section) => section.apps.length > 0);
+
+  const card = (app: App) => (
+    <AppCard key={app.id} app={app} saved={saved.includes(app.id)} save={save} open={open} />
+  );
+  const grid = "mt-4 grid list-none grid-cols-1 gap-3 p-0 min-[500px]:grid-cols-2 min-[700px]:grid-cols-3 min-[700px]:gap-4 min-[1350px]:grid-cols-4";
+
   return (
     <section className="pt-[43px]" id="catalogo">
       <div className="min-[700px]:flex min-[700px]:items-end min-[700px]:justify-between">
         <div>
-          <span className="flex items-center gap-[7px] text-[10px] font-bold tracking-[1.1px] text-[#938cab]">
-            <span className="h-[7px] w-[7px] rounded-[2px] bg-[#a99cde]" /> LA BIBLIOTECA
-          </span>
-          <h2 className="mt-[10px] mb-[7px] font-[Outfit,sans-serif] text-[27px] leading-[1.15] font-semibold tracking-[-0.8px]">
-            {view === "saved"
-              ? "Tus aplicaciones guardadas"
-              : "Explora el catálogo"}
+          <h2 className="mb-[7px] font-[Outfit,sans-serif] text-[27px] leading-[1.15] font-semibold tracking-[-0.8px]">
+            {view === "saved" ? "Tus aplicaciones guardadas" : "Explora el catálogo"}
           </h2>
           <p className="m-0 text-[13px] leading-[1.6] text-[var(--muted)]">
             {view === "saved"
@@ -56,91 +67,95 @@ export function Catalog({
               : "Encuentra algo nuevo para hacer más con tu móvil."}
           </p>
         </div>
-        <div className="hidden items-center gap-2 text-[11px] text-[#a09ba9] min-[700px]:flex">
-          <Grid2X2 size={17} /> {visible.length} aplicaciones
-        </div>
+        <div className="hidden text-[11px] text-[var(--muted)] min-[700px]:block">{visible.length} aplicaciones</div>
       </div>
-      <div className="mt-[25px] min-[700px]:flex min-[700px]:items-center min-[700px]:gap-[15px]">
-        <form
-          className="flex h-12 items-center gap-[10px] rounded-[10px] border border-[#e9e7ef] bg-white px-[14px] text-[#a19cab] min-[700px]:w-[250px] min-[700px]:shrink-0"
-          action="/api/catalog"
-          method="get"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          <Search size={19} />
-          <label className="sr-only" htmlFor="search">
-            Buscar aplicaciones
-          </label>
-          <input
-            className="min-w-0 flex-1 border-0 bg-transparent text-[16px] text-[var(--ink)] placeholder:text-[#aaa7b3] min-[700px]:text-[12px]"
-            id="search"
-            name="q"
-            type="search"
-            placeholder="Buscar aplicaciones..."
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <span className="hidden text-[11px] text-[#bbb7c3] min-[700px]:block">⌘ K</span>
-        </form>
-        <div className="-mx-[18px] mt-[17px] flex gap-[7px] overflow-auto px-[18px] pb-[7px] [scrollbar-width:none] min-[700px]:m-0 min-[700px]:px-0 min-[700px]:pb-[5px]" aria-label="Filtrar por categoría">
-          {categories.map((item) => (
+      <form
+        className="mt-[25px] flex h-[58px] items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--surface)] px-5 shadow-[0_8px_28px_var(--shadow)] focus-within:border-[var(--accent)]"
+        action="/api/catalog"
+        method="get"
+        onSubmit={(event) => event.preventDefault()}
+        role="search"
+      >
+        <Search size={22} className="shrink-0 text-[var(--accent)]" />
+        <label className="sr-only" htmlFor="search">Buscar aplicaciones</label>
+        <input
+          className="min-w-0 flex-1 border-0 bg-transparent text-[16px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus-visible:outline-none min-[700px]:text-[17px]"
+          id="search"
+          name="q"
+          type="search"
+          placeholder="Buscar aplicaciones, juegos y herramientas"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </form>
+      <div className="-mx-[18px] mt-[17px] flex gap-[7px] overflow-auto px-[18px] pb-[7px] [scrollbar-width:none] min-[700px]:mx-0 min-[700px]:px-0" aria-label="Filtrar por categoría">
+        {categories.map((item) => {
+          const Icon = categoryIcons[item];
+          return (
             <button
               key={item}
-              className={`min-h-10 whitespace-nowrap rounded-lg border px-[14px] py-[10px] text-[11px] font-semibold ${category === item ? "border-[#7563c6] bg-[#7563c6] text-white" : "border-[#eceaf1] bg-white text-[#85818f]"}`}
+              className={`inline-flex min-h-10 items-center gap-[7px] whitespace-nowrap rounded-full border px-[16px] py-[10px] text-[12px] font-semibold ${category === item ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]"}`}
               aria-pressed={category === item}
               onClick={() => setCategory(item)}
             >
+              {Icon && <Icon size={15} />}
               {item}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
       {notice && (
-        <p className="my-[1em] rounded-lg bg-[#f2effc] p-3 text-[12px] text-[#65569c]" role="status">
+        <p className="my-[1em] rounded-lg bg-[var(--accent-soft)] p-3 text-[12px] text-[var(--accent)]" role="status">
           {notice}
         </p>
       )}
       {!demo && query.trim().length === 1 ? (
-        <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">
-          Escribe al menos dos caracteres para buscar aplicaciones.
-        </div>
+        <div className={panel}>Escribe al menos dos caracteres para buscar aplicaciones.</div>
       ) : loading ? (
         <CatalogSkeleton />
       ) : error ? (
-        <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">
+        <div className={panel}>
           <h3 className="my-[1em] font-[Outfit,sans-serif] text-[18px] font-semibold text-[var(--ink)]">No pudimos cargar el catálogo</h3>
           <p className="my-[1em]">{error}</p>
-          <button className="inline-flex items-center gap-2 border-0 bg-transparent p-[10px] font-bold text-[var(--purple)]" onClick={chooseDemo}>
+          <button className={linkButton} onClick={chooseDemo}>
             Explorar el modo demo <ArrowRight size={16} />
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">
+        <div className={panel}>
           <h3 className="my-[1em] font-[Outfit,sans-serif] text-[18px] font-semibold text-[var(--ink)]">No hay aplicaciones aquí todavía</h3>
           <p className="my-[1em]">
-            {view === "saved"
-              ? "Guarda alguna aplicación para encontrarla aquí."
-              : "Prueba otra búsqueda o categoría."}
+            {view === "saved" ? "Guarda alguna aplicación para encontrarla aquí." : "Prueba otra búsqueda o categoría."}
           </p>
           {!demo && (
-            <button className="inline-flex items-center gap-2 border-0 bg-transparent p-[10px] font-bold text-[var(--purple)]" onClick={chooseDemo}>
+            <button className={linkButton} onClick={chooseDemo}>
               Explorar el modo demo <ArrowRight size={16} />
             </button>
           )}
         </div>
+      ) : grouped ? (
+        sections.map(({ name, apps }) => {
+          const Icon = categoryIcons[name];
+          const canExpand = known.includes(name) && apps.length > SECTION_LIMIT;
+          return (
+            <div key={name} className="mt-9" aria-labelledby={`cat-${name}`}>
+              <div className="flex items-center justify-between gap-3">
+                <h3 id={`cat-${name}`} className="m-0 flex items-center gap-2 font-[Outfit,sans-serif] text-[21px] font-semibold tracking-[-0.4px]">
+                  {Icon && <Icon size={22} className="text-[var(--accent)]" />}
+                  {name}
+                </h3>
+                {canExpand && (
+                  <button className={`${linkButton} p-[6px] text-[13px]`} onClick={() => setCategory(name)}>
+                    Ver todo <ChevronRight size={16} />
+                  </button>
+                )}
+              </div>
+              <ul className={grid}>{(canExpand ? apps.slice(0, SECTION_LIMIT) : apps).map(card)}</ul>
+            </div>
+          );
+        })
       ) : (
-        <ul className="mt-5 grid list-none grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-3 min-[700px]:gap-4 min-[1350px]:grid-cols-4">
-          {visible.map((app) => (
-            <AppCard
-              key={app.id}
-              app={app}
-              saved={saved.includes(app.id)}
-              allowDownload={!demo && !backendDemo}
-              save={save}
-              setNotice={setNotice}
-            />
-          ))}
-        </ul>
+        <ul className={grid}>{visible.map(card)}</ul>
       )}
     </section>
   );

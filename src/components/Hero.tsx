@@ -1,47 +1,65 @@
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
+import { categories } from "@/lib/client-catalog";
+import { categoryIcons } from "@/components/categoryIcons";
 
-export function Hero() {
+type Props = { onCategory: (category: string) => void };
+
+function goToCatalog() {
+  document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
+}
+
+export function Hero({ onCategory }: Props) {
   return (
-    <section className="relative flex min-h-[330px] overflow-hidden rounded-[18px] bg-[#efedf9] leading-[normal] min-[700px]:min-h-[310px]">
-      <div className="relative z-[2] max-w-[570px] px-[25px] pt-[31px] pb-[32px] min-[700px]:px-[50px] min-[700px]:py-[41px]">
-        <span className="inline-flex items-center gap-[7px] rounded-[30px] border border-solid border-white bg-[#fff9] px-[11px] py-[7px] text-[10px] font-bold text-[#7863bd]">
-          <Sparkles size={15} /> Un mundo de apps, a tu alcance
+    <section className="relative overflow-hidden rounded-[28px] bg-[image:var(--hero)] px-6 pt-14 pb-10 text-center min-[700px]:px-12 min-[700px]:pt-20 min-[700px]:pb-14">
+      <p className="m-0 text-[15px] font-semibold text-[var(--accent)] min-[700px]:text-[17px]">
+        Research Apps
+      </p>
+      <h1 className="mx-auto mt-3 mb-0 max-w-[820px] font-[Outfit,sans-serif] text-[clamp(40px,7.5vw,84px)] leading-[1.02] font-semibold tracking-[-0.035em] text-[var(--ink)]">
+        Encuentra la app
+        <br />
+        <span className="bg-gradient-to-r from-[var(--accent)] to-[#d1699a] bg-clip-text text-transparent">
+          que necesitas.
         </span>
-        <h1 className="mt-[22px] mb-[14px] [font-family:Outfit,sans-serif] text-[clamp(35px,5vw,58px)] leading-[1.08] font-semibold tracking-[-2px]">
-          Descubre algo
-          <br />
-          <em className="not-italic text-[#7563c7]">extraordinario.</em>
-        </h1>
-        <p className="my-[1em] max-w-[355px] text-[13px] leading-[1.7] text-[#777488]">
-          Buenas ideas, herramientas útiles y nuevas experiencias para tu
-          Android. Todo en un mismo lugar.
-        </p>
+      </h1>
+      <p className="mx-auto mt-5 mb-0 max-w-[520px] text-[17px] leading-[1.45] text-[var(--muted)] min-[700px]:text-[21px]">
+        Busca en varios catálogos de Android y guarda los APK en tu Google
+        Drive.
+      </p>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <button
-          className="mt-[14px] inline-flex min-h-[46px] items-center gap-[22px] rounded-[9px] border-0 bg-[#7462c7] px-[18px] py-[14px] text-[12px] font-bold text-white"
-          onClick={() =>
-            document
-              .getElementById("catalogo")
-              ?.scrollIntoView({ behavior: "smooth" })
-          }
+          className="inline-flex min-h-[48px] items-center gap-2 rounded-full border-0 bg-[var(--accent)] px-6 text-[15px] font-semibold text-[var(--accent-ink)]"
+          onClick={goToCatalog}
         >
           Explorar aplicaciones <ArrowRight size={18} />
         </button>
+        <button
+          className="inline-flex min-h-[48px] items-center gap-1 rounded-full border-0 bg-transparent px-4 text-[15px] font-semibold text-[var(--accent)]"
+          onClick={goToCatalog}
+        >
+          Ver categorías <ChevronDown size={18} />
+        </button>
       </div>
-      <div className="absolute right-[-65px] bottom-[-38px] h-[220px] w-[285px] opacity-[.32] min-[700px]:right-[25px] min-[700px]:bottom-[12px] min-[700px]:h-[270px] min-[700px]:w-[350px] min-[700px]:opacity-100 min-[1050px]:right-[70px]" aria-hidden="true">
-        <div className="absolute inset-0 rounded-[50%] border border-solid border-[#c9c3eb]" />
-        <div className="absolute inset-[24px] rounded-[50%] border border-solid border-[#c9c3eb]" />
-        <div className="absolute top-[30px] left-[45px] grid h-[58px] w-[58px] rotate-[-12deg] place-items-center rounded-[18px] bg-[#f8bb6a] text-[32px] text-[#ac722e] shadow-[0_12px_25px_#8f82bd25] min-[700px]:h-[76px] min-[700px]:w-[76px] min-[700px]:text-[40px]">◉</div>
-        <div className="absolute top-[20px] right-[38px] grid h-[58px] w-[58px] rotate-[12deg] place-items-center rounded-[18px] bg-[#b9c9f8] text-[32px] text-[#667bcc] shadow-[0_12px_25px_#8f82bd25] min-[700px]:h-[76px] min-[700px]:w-[76px] min-[700px]:text-[40px]">✳</div>
-        <div className="absolute bottom-[10px] left-[74px] grid h-[58px] w-[58px] rotate-[10deg] place-items-center rounded-[18px] bg-[#c9e8bb] text-[32px] text-[#70a55c] shadow-[0_12px_25px_#8f82bd25] min-[700px]:h-[76px] min-[700px]:w-[76px] min-[700px]:text-[40px]">▶</div>
-        <div className="absolute right-[25px] bottom-[10px] grid h-[58px] w-[58px] rotate-[-10deg] place-items-center rounded-[18px] bg-[#f6b6a9] text-[32px] text-[#c47d70] shadow-[0_12px_25px_#8f82bd25] min-[700px]:h-[76px] min-[700px]:w-[76px] min-[700px]:text-[40px]">✿</div>
-        <div className="absolute top-0 left-[130px] text-[30px] text-[#9c90d2]">✧</div>
-        <div className="absolute bottom-[15px] left-[16px] text-[30px] text-[#9c90d2]">✦</div>
-        <div className="hidden min-[700px]:absolute min-[700px]:top-[115px] min-[700px]:right-[80px] min-[700px]:block min-[700px]:rotate-[-5deg] min-[700px]:text-[11px] min-[700px]:leading-[1.5] min-[700px]:text-[#9a8ec5]">
-          pequeñas apps,
-          <br />
-          <strong>grandes ideas.</strong>
-        </div>
-      </div>
+      <ul className="mx-auto mt-12 grid max-w-[860px] list-none grid-cols-3 gap-3 p-0 min-[700px]:grid-cols-6 min-[700px]:gap-4">
+        {categories
+          .filter((name) => name !== "Todas")
+          .map((name) => {
+            const Icon = categoryIcons[name];
+            return (
+              <li key={name}>
+                <button
+                  className="grid w-full justify-items-center gap-2 rounded-[20px] border border-[var(--line)] bg-[var(--glass)] px-2 py-4 text-[12px] font-semibold text-[var(--ink)] shadow-[0_8px_24px_var(--shadow)] backdrop-blur"
+                  onClick={() => {
+                    onCategory(name);
+                    goToCatalog();
+                  }}
+                >
+                  <Icon size={26} strokeWidth={1.75} className="text-[var(--accent)]" />
+                  {name}
+                </button>
+              </li>
+            );
+          })}
+      </ul>
     </section>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Info, X } from "lucide-react";
 import { AdminPanel } from "@/components/AdminPanel";
+import { AppDetail } from "@/components/AppDetail";
 import { Catalog } from "@/components/Catalog";
+import { useTheme } from "@/components/useTheme";
 import { Hero } from "@/components/Hero";
 import { MobileNav, Sidebar, Topbar } from "@/components/Navigation";
 import { PublicDrive } from "@/components/PublicDrive";
@@ -30,6 +32,8 @@ export default function Home() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [driveNotice, setDriveNotice] = useState("");
+  const [selected, setSelected] = useState<App | null>(null);
+  const { theme, toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -118,6 +122,16 @@ export default function Home() {
       (category === "Todas" || app.category === category) &&
       (view !== "saved" || saved.includes(app.id)),
   );
+  const go = (next: View) => {
+    setSelected(null);
+    setView(next);
+  };
+  const openApp = (app: App) => {
+    setNotice("");
+    setSelected(app);
+    window.scrollTo({ top: 0 });
+  };
+  const closeApp = useCallback(() => setSelected(null), []);
   const chooseDemo = () => {
     setDemo(true);
     setLoading(false);
@@ -196,22 +210,22 @@ export default function Home() {
   }
   return (
     <div className="min-h-dvh min-[1050px]:grid min-[1050px]:grid-cols-[220px_minmax(0,1fr)]">
-      <Sidebar view={view} setView={setView} setNotice={setNotice} />
+      <Sidebar view={view} setView={go} setNotice={setNotice} />
       <main className="min-w-0" id="inicio">
-        <Topbar setView={setView} setNotice={setNotice} />
+        <Topbar theme={theme} toggleTheme={toggleTheme} setView={go} setNotice={setNotice} />
         <div className="mx-auto max-w-[1440px] px-[18px] pt-5 pb-10 min-[700px]:px-9 min-[700px]:pt-[30px] min-[700px]:pb-[45px] min-[1050px]:px-10 min-[1050px]:pt-8 min-[1050px]:pb-[50px]">
           {" "}
           <div role="status">
             {driveNotice && (
-              <p className="mb-4 rounded-[10px] border border-[#d8d3ee] bg-[#f3f1fc] px-[15px] py-3 text-sm leading-normal text-[#352b69]">
+              <p className="mb-4 rounded-[10px] border border-[var(--line)] bg-[var(--accent-soft)] px-[15px] py-3 text-sm leading-normal text-[var(--accent)]">
                 {driveNotice}
               </p>
             )}
           </div>
           {(demo || backendDemo) && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] bg-[#fff4d9] px-[15px] py-3 text-xs leading-normal text-[#6c5426]">
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-[10px] bg-[#fff4d9] px-[15px] py-3 text-xs leading-normal text-[#6c5426] dark:bg-[#3a3016] dark:text-[#f1d98f]">
               <span className="flex flex-wrap items-center gap-1.5">
-                <Sparkles size={17} /> <strong>Estás en modo demo.</strong> Los
+                <Info size={17} /> <strong>Estás en modo demo.</strong> Los
                 datos son de demostración; no representan operaciones reales.
               </span>
               {demo && (
@@ -229,15 +243,15 @@ export default function Home() {
             </div>
           )}
           {status?.configured === false && view !== "admin" && !demo && (
-            <section className="mt-[30px] rounded-2xl border border-[#eeedf3] bg-white p-[26px]">
+            <section className="mt-[30px] mb-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-[26px]">
               <h2 className="mb-2 font-display text-[23px] font-semibold">Configura la administración</h2>
-              <p className="my-[1em] leading-[1.6] text-[#807e8e]">
+              <p className="my-[1em] leading-[1.6] text-[var(--muted)]">
                 Esta biblioteca aún no tiene una cuenta de administrador.
                 Configúrala para comenzar o explora la demostración.
               </p>
               <button
                 type="button"
-                className="mt-[14px] inline-flex min-h-[46px] items-center gap-[22px] rounded-[9px] bg-[#7462c7] px-[18px] py-[14px] text-xs font-bold text-white"
+                className="mt-[14px] inline-flex min-h-[46px] items-center gap-[22px] rounded-[9px] bg-[var(--accent)] px-[18px] py-[14px] text-xs font-bold text-[var(--accent-ink)]"
                 onClick={() => {
                   setView("admin");
                   setNotice("");
@@ -247,7 +261,7 @@ export default function Home() {
               </button>
               <button
                 type="button"
-                className="inline-flex items-center gap-2 bg-transparent p-[10px] font-bold text-[#7060c8]"
+                className="inline-flex items-center gap-2 bg-transparent p-[10px] font-bold text-[var(--accent)]"
                 onClick={chooseDemo}
               >
                 Explorar el modo demo <ArrowRight size={16} />
@@ -263,8 +277,19 @@ export default function Home() {
               auth={auth}
             />
           ) : (
+            selected ? (
+            <AppDetail
+              app={selected}
+              saved={saved.includes(selected.id)}
+              allowDownload={!demo && !backendDemo}
+              notice={notice}
+              save={save}
+              setNotice={setNotice}
+              close={closeApp}
+            />
+          ) : (
             <>
-              <Hero />
+              <Hero onCategory={setCategory} />
               <Catalog
                 view={view}
                 visible={visible}
@@ -274,23 +299,22 @@ export default function Home() {
                 setCategory={setCategory}
                 saved={saved}
                 demo={demo}
-                backendDemo={backendDemo}
                 loading={loading}
                 error={error}
                 notice={notice}
-                setNotice={setNotice}
                 chooseDemo={chooseDemo}
                 save={save}
+                open={openApp}
               />
               <PublicDrive />
             </>
-          )}
+          ))}
         </div>
-        <footer className="flex justify-between px-5 pb-[100px] text-[11px] text-[#aaa6b4] min-[700px]:px-9 min-[700px]:pb-[30px]">
-          © Apkoteca <span>Una biblioteca para curiosos.</span>
+        <footer className="flex justify-between px-5 pb-[100px] text-[11px] text-[var(--muted)] min-[700px]:px-9 min-[700px]:pb-[30px]">
+          © Research Apps
         </footer>
       </main>
-      <MobileNav view={view} setView={setView} />
+      <MobileNav view={view} setView={go} />
     </div>
   );
 }
