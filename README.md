@@ -1,4 +1,4 @@
-# Apkoteca
+# Research Apps
 
 Proyecto inicial de catálogo Android construido con Next.js App Router, TypeScript y Tailwind CSS. Una instalación se configura con una cuenta de administrador y conecta una cuenta de Google Drive del servidor. Las personas visitantes no necesitan iniciar sesión para buscar o solicitar el guardado.
 
@@ -28,7 +28,7 @@ Abre <http://localhost:3000>, entra en Administración y crea el usuario y la co
 3. Configura `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env.local`, reinicia el servidor y conecta Drive desde Administración.
 4. Para cargas reales establece `BACKEND_DEMO=false`. La aplicación solicita el alcance `drive.file` y conserva el token de renovación cifrado en el servidor.
 
-Para una cuenta personal, puedes mantener el cliente OAuth externo en pruebas y añadir la cuenta del propietario como usuario de prueba. Esto no publica el Drive ni limita el acceso público a Apkoteca. Google puede exigir verificación para otros usos y los tokens de prueba pueden caducar. Consulta la [guía de configuración de Google Drive](GOOGLE-DRIVE.md).
+Para una cuenta personal, puedes mantener el cliente OAuth externo en pruebas y añadir la cuenta del propietario como usuario de prueba. Esto no publica el Drive ni limita el acceso público a Research Apps. Google puede exigir verificación para otros usos y los tokens de prueba pueden caducar. Consulta la [guía de configuración de Google Drive](GOOGLE-DRIVE.md).
 
 No incluyas credenciales en Git. `.gitignore` no deja de rastrear archivos ya versionados ni elimina secretos del historial. Revisa los archivos rastreados y el historial antes de publicar; revoca o rota cualquier secreto expuesto. Retira `ADMIN_SETUP_TOKEN` una vez inicializado el servidor y respalda la clave de cifrado por separado.
 
