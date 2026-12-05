@@ -282,12 +282,7 @@ export default function Home() {
                 chooseDemo={chooseDemo}
                 save={save}
               />
-              <PublicDrive
-                demo={demo}
-                backendDemo={backendDemo}
-                notice={notice}
-                setNotice={setNotice}
-              />
+              <PublicDrive />
             </>
           )}
         </div>
