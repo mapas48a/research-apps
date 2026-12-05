@@ -9,6 +9,8 @@ export type App = {
   color: string;
   icon: string;
   downloadUrl?: string;
+  iconUrl?: string;
+  graphicUrl?: string;
 };
 export type Status = {
   configured: boolean;
@@ -128,6 +130,8 @@ export function parseApps(value: unknown): App[] {
       color: ["#f7bd67", "#b9c9f8", "#c9e8bb", "#f6b6a9"][index % 4],
       icon: item.name.charAt(0).toUpperCase(),
       downloadUrl: get("downloadUrl", ""),
+      iconUrl: get("iconUrl", "") || undefined,
+      graphicUrl: get("graphicUrl", "") || undefined,
     };
   });
 }

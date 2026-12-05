@@ -1,4 +1,5 @@
 import { AppCard } from "@/components/AppCard";
+import { CatalogSkeleton } from "@/components/CatalogSkeleton";
 import { ArrowRight, Grid2X2, Search } from "lucide-react";
 import { categories, type App, type View } from "@/lib/client-catalog";
 
@@ -104,7 +105,7 @@ export function Catalog({
           Escribe al menos dos caracteres para buscar aplicaciones.
         </div>
       ) : loading ? (
-        <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">Cargando aplicaciones…</div>
+        <CatalogSkeleton />
       ) : error ? (
         <div className="mt-5 rounded-[14px] border border-[var(--line)] bg-white p-8 text-center text-[var(--muted)]">
           <h3 className="my-[1em] font-[Outfit,sans-serif] text-[18px] font-semibold text-[var(--ink)]">No pudimos cargar el catálogo</h3>

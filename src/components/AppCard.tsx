@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowDownToLine, Bookmark } from "lucide-react";
 import { request, type App } from "@/lib/client-catalog";
 
@@ -10,14 +11,26 @@ type Props = {
 };
 
 export function AppCard({ app, saved, allowDownload, save, setNotice }: Props) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const banner = app.graphicUrl && !imageFailed ? app.graphicUrl : undefined;
   return (
-    <li className="min-w-0 rounded-[13px] border border-[#eeedf2] bg-white p-4 min-[700px]:p-5" key={app.id}>
-      <div className="flex items-start justify-between">
-        <div className="grid h-[51px] w-[51px] place-items-center rounded-[15px] font-[Outfit,sans-serif] text-[25px] font-bold text-[#514568]" style={{ backgroundColor: app.color }}>
-          {app.icon}
-        </div>
+    <li className="min-w-0 overflow-hidden rounded-[13px] border border-[#eeedf2] bg-white" key={app.id}>
+      <div className="relative h-[110px] w-full overflow-hidden" style={{ backgroundColor: app.color }}>
+        {banner ? (
+          // eslint-disable-next-line @next/next/no-img-element -- images come from third-party catalogs
+          <img src={banner} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setImageFailed(true)} />
+        ) : app.iconUrl && !imageFailed ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- images come from third-party catalogs */}
+            <img src={app.iconUrl} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- images come from third-party catalogs */}
+            <img src={app.iconUrl} alt="" width={64} height={64} loading="lazy" referrerPolicy="no-referrer" className="absolute top-1/2 left-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-[16px] object-cover shadow-md" onError={() => setImageFailed(true)} />
+          </>
+        ) : (
+          <div className="grid h-full w-full place-items-center font-[Outfit,sans-serif] text-[38px] font-bold text-[#514568]">{app.icon}</div>
+        )}
         <button
-          className={`grid h-[34px] w-[34px] place-items-center rounded-[9px] border-0 ${saved ? "bg-[#f0edfa] text-[#7563c6]" : "bg-[#faf9fc] text-[#aaa6b5]"}`}
+          className={`absolute top-3 right-3 grid h-[34px] w-[34px] place-items-center rounded-[9px] border-0 shadow-sm ${saved ? "bg-[#f0edfa] text-[#7563c6]" : "bg-white/90 text-[#8d89a0]"}`}
           onClick={() => save(app)}
           aria-label={`${saved ? "Quitar de guardadas" : "Guardar"}: ${app.name}`}
           aria-pressed={saved}
@@ -25,9 +38,10 @@ export function AppCard({ app, saved, allowDownload, save, setNotice }: Props) {
           <Bookmark size={19} fill={saved ? "currentColor" : "none"} />
         </button>
       </div>
+      <div className="p-4 min-[700px]:p-5">
       <div>
         <div>
-          <h3 className="mt-4 mb-[3px] font-[Outfit,sans-serif] text-[16px] font-semibold [overflow-wrap:anywhere]">{app.name}</h3>
+          <h3 className="mb-[3px] font-[Outfit,sans-serif] text-[16px] font-semibold [overflow-wrap:anywhere]">{app.name}</h3>
           <p className="m-0 text-[11px] text-[#a19eab]">{app.developer}</p>
         </div>
       </div>
@@ -67,6 +81,7 @@ export function AppCard({ app, saved, allowDownload, save, setNotice }: Props) {
           </button>
         </>
       )}
+      </div>
     </li>
   );
 }

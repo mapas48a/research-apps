@@ -204,6 +204,8 @@ export async function saveApk(req) {
   if (!res.ok) throw new ApiError(502, 'Falló la subida a Google Drive'); const result = await res.json(); return { demo: false, saved: true, file: result };
   } finally { saving = false; }
 }
+const imageUrl = value => { try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password ? u.href : undefined; } catch { return undefined; } };
+const formatSize = bytes => { const n = Number(bytes); return Number.isFinite(n) && n > 0 ? `${Math.max(1, Math.round(n / 1048576))} MB` : undefined; };
 async function searchFdroid(query) {
   const url = new URL('https://search.f-droid.org/api/search_apps'); url.searchParams.set('q', query);
   const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
@@ -214,7 +216,7 @@ async function searchFdroid(query) {
     const id = new URL(x.url).pathname.split('/').filter(Boolean).pop();
     let downloadUrl = null;
     try { downloadUrl = await fdroidApk(id); } catch { /* Unavailable metadata means no actionable URL. */ }
-    return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl };
+    return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl, ...(imageUrl(x.icon) && { iconUrl: imageUrl(x.icon) }) };
   }));
 }
 async function searchAptoide(query) {
@@ -223,7 +225,14 @@ async function searchAptoide(query) {
   const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo Aptoide no disponible');
   let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
   const list = data?.datalist?.list; if (!Array.isArray(list)) throw new ApiError(502, 'Respuesta de catálogo inválida');
-  return list.slice(0, 20).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({ id: x.package, name: x.name, description: '', downloadUrl: null }));
+  return list.slice(0, 20).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({
+    id: x.package, name: x.name, description: '', downloadUrl: null,
+    ...(imageUrl(x.icon) && { iconUrl: imageUrl(x.icon) }),
+    ...(imageUrl(x.graphic) && { graphicUrl: imageUrl(x.graphic) }),
+    ...(typeof x.developer?.name === 'string' && { developer: x.developer.name }),
+    ...(typeof x.file?.vername === 'string' && { version: x.file.vername }),
+    ...(formatSize(x.size) && { size: formatSize(x.size) }),
+  }));
 }
 export async function catalog(req) {
   limit('catalog', 60);
