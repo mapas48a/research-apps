@@ -24,7 +24,7 @@ export function AppIcon({ app, size }: Props) {
     );
   return (
     <div
-      className="grid shrink-0 place-items-center font-display font-bold text-[#2b3a5c] shadow-[0_6px_18px_var(--shadow)]"
+      className="grid shrink-0 place-items-center font-display font-bold text-[var(--ink)] shadow-[0_6px_18px_var(--shadow)]"
       style={{ ...style, backgroundColor: app.color, fontSize: size * 0.45 }}
       aria-hidden="true"
     >

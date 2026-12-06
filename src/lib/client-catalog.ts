@@ -8,6 +8,8 @@ export type App = {
   size: string;
   color: string;
   icon: string;
+  rating?: number;
+  downloads?: number;
   downloadUrl?: string;
   iconUrl?: string;
   graphicUrl?: string;
@@ -96,6 +98,14 @@ export const categories = [
   "Herramientas",
   "Estilo de vida",
 ];
+export const appShelfCategories = [
+  "Entretenimiento",
+  "Productividad",
+  "Fotografía",
+  "Herramientas",
+  "Estilo de vida",
+] as const;
+export const shelfCategories = [...appShelfCategories, "Juegos"] as const;
 
 export function parseApps(value: unknown): App[] {
   const list = Array.isArray(value)
@@ -132,6 +142,19 @@ export function parseApps(value: unknown): App[] {
       downloadUrl: get("downloadUrl", ""),
       iconUrl: get("iconUrl", "") || undefined,
       graphicUrl: get("graphicUrl", "") || undefined,
+      rating:
+        "rating" in item &&
+        typeof item.rating === "number" &&
+        Number.isFinite(item.rating)
+          ? Math.min(5, Math.max(0, item.rating))
+          : undefined,
+      downloads:
+        "downloads" in item &&
+        typeof item.downloads === "number" &&
+        Number.isFinite(item.downloads) &&
+        item.downloads >= 0
+          ? item.downloads
+          : undefined,
     };
   });
 }

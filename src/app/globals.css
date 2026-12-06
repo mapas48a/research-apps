@@ -11,17 +11,19 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg: #f4f8ff;
+    --bg: #ffffff;
     --surface: #ffffff;
     --surface-2: #eaf1fd;
     --ink: #0f1b33;
     --muted: #5b6b86;
-    --line: #dde7f6;
+    --line: #e3eaf6;
     --accent: #1d6df2;
+    --rating: #1d6df2;
     --accent-soft: #e5efff;
     --accent-ink: #ffffff;
     --glass: #ffffffcc;
-    --hero: radial-gradient(ellipse at top, #ffffff 0%, #e8f1ff 55%, #d3e4ff 100%);
+    --hero: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+    --accent-alt: #1d6df2;
     --shadow: #1d6df226;
   }
   .dark {
@@ -33,10 +35,12 @@
     --muted: #91a3c2;
     --line: #223250;
     --accent: #5b9bff;
+    --rating: #5b9bff;
     --accent-soft: #162a4d;
     --accent-ink: #07142b;
     --glass: #111b2ecc;
-    --hero: radial-gradient(ellipse at top, #16294a 0%, #0f1c34 55%, #0b1424 100%);
+    --hero: linear-gradient(180deg, #111b2e 0%, #111b2e 100%);
+    --accent-alt: #5b9bff;
     --shadow: #00000066;
   }
   html { scroll-behavior: smooth; }

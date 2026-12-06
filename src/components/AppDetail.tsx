@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   CloudUpload,
   HardDrive,
+  Star,
   Tag,
 } from "lucide-react";
 import { AppIcon } from "@/components/AppIcon";
@@ -20,6 +21,13 @@ type Props = {
   setNotice: (notice: string) => void;
   close: () => void;
 };
+
+function formatDownloads(value: number) {
+  return new Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
 
 export function AppDetail({ app, saved, allowDownload, notice, save, setNotice, close }: Props) {
   const [bannerFailed, setBannerFailed] = useState(false);
@@ -37,6 +45,9 @@ export function AppDetail({ app, saved, allowDownload, notice, save, setNotice, 
     { label: "Categoría", value: app.category, Icon: CategoryIcon },
     { label: "Versión", value: `v${app.version}`, Icon: Tag },
     { label: "Tamaño", value: app.size, Icon: HardDrive },
+    ...(app.downloads !== undefined
+      ? [{ label: "Descargas", value: formatDownloads(app.downloads), Icon: ArrowDownToLine }]
+      : []),
   ];
 
   return (
@@ -70,6 +81,12 @@ export function AppDetail({ app, saved, allowDownload, notice, save, setNotice, 
                 {app.name}
               </h1>
               <p className="mt-1 mb-0 text-[14px] text-[var(--muted)]">{app.developer}</p>
+              {app.rating !== undefined && (
+                <p className="mt-2 mb-0 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--ink)]" aria-label={`Calificación ${app.rating.toFixed(1)} de 5`}>
+                  <Star size={15} fill="currentColor" className="text-[var(--rating)]" aria-hidden="true" />
+                  <span>{app.rating.toFixed(1)}</span>
+                </p>
+              )}
             </div>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -115,7 +132,7 @@ export function AppDetail({ app, saved, allowDownload, notice, save, setNotice, 
               {notice}
             </p>
           )}
-          <dl className="mt-8 grid grid-cols-3 divide-x divide-[var(--line)] rounded-[16px] border border-[var(--line)] bg-[var(--bg)] py-4">
+          <dl className={`mt-8 grid ${facts.length === 4 ? "grid-cols-2 min-[540px]:grid-cols-4" : "grid-cols-3"} divide-x divide-[var(--line)] rounded-[16px] border border-[var(--line)] bg-[var(--bg)] py-4`}>
             {facts.map(({ label, value, Icon }) => (
               <div key={label} className="grid min-w-0 justify-items-center gap-1 px-2 text-center">
                 <dt className="text-[10px] font-bold tracking-[0.8px] text-[var(--muted)] uppercase">{label}</dt>

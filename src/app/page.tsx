@@ -13,20 +13,37 @@ import {
   demoApps,
   parseApps,
   request,
+  shelfCategories,
   type App,
   type Status,
   type View,
 } from "@/lib/client-catalog";
 
+const shelfRequests = new Map<string, Promise<App[]>>();
+
+function loadShelf(category: string) {
+  const cached = shelfRequests.get(category);
+  if (cached) return cached;
+  const pending = request(`/api/catalog?category=${encodeURIComponent(category)}`)
+    .then((data) => parseApps(data).filter((app) => app.category === category))
+    .catch(() => [] as App[]);
+  shelfRequests.set(category, pending);
+  return pending;
+}
+
 export default function Home() {
   const [view, setView] = useState<View>("catalog");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas");
-  const [apps, setApps] = useState<App[]>([]);
+  const [searchApps, setSearchApps] = useState<App[]>([]);
+  const [shelves, setShelves] = useState<Record<string, App[]>>({});
+  const [shelvesLoading, setShelvesLoading] = useState<Record<string, boolean>>(
+    Object.fromEntries(shelfCategories.map((name) => [name, true])),
+  );
+  const [mainTab, setMainTab] = useState<"apps" | "games">("apps");
   const [demo, setDemo] = useState(false);
   const [backendDemo, setBackendDemo] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
@@ -73,12 +90,26 @@ export default function Home() {
       .catch(() => setStatus(null));
   }, []);
   useEffect(() => {
-    if (demo || query.trim().length === 1) return;
+    if (demo) return;
+    let active = true;
+    shelfCategories.forEach((name) => {
+      loadShelf(name).then((items) => {
+        if (!active) return;
+        setShelves((current) => ({ ...current, [name]: items }));
+        setShelvesLoading((current) => ({ ...current, [name]: false }));
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [demo]);
+  useEffect(() => {
+    const term = query.trim();
+    if (demo || !term || term.length === 1) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
-      setError("");
-      request(`/api/catalog?q=${encodeURIComponent(query.trim())}`, {
+      request(`/api/catalog?q=${encodeURIComponent(term)}`, {
         signal: controller.signal,
       })
         .then((data) => {
@@ -88,16 +119,11 @@ export default function Home() {
               "demo" in data &&
               data.demo === true,
           );
-          setApps(parseApps(data));
+          setSearchApps(parseApps(data));
         })
-        .catch((err: unknown) => {
+        .catch(() => {
           if (!controller.signal.aborted) {
-            setApps([]);
-            setError(
-              err instanceof Error
-                ? err.message
-                : "No se pudo cargar el catálogo.",
-            );
+            setSearchApps([]);
           }
         })
         .finally(() => {
@@ -109,14 +135,20 @@ export default function Home() {
       controller.abort();
     };
   }, [query, demo]);
+  const currentShelves = demo
+    ? Object.fromEntries(shelfCategories.map((name) => [name, demoApps.filter((app) => app.category === name)]))
+    : shelves;
+  const allShelfApps = shelfCategories.flatMap((name) => currentShelves[name] ?? []);
   const visible = (
-    demo
-      ? demoApps.filter((app) =>
-          `${app.name} ${app.developer} ${app.category}`
-            .toLowerCase()
-            .includes(query.toLowerCase()),
-        )
-      : apps
+    query.trim()
+      ? demo
+        ? demoApps.filter((app) =>
+            `${app.name} ${app.developer} ${app.category}`
+              .toLowerCase()
+              .includes(query.toLowerCase()),
+          )
+        : searchApps
+      : allShelfApps
   ).filter(
     (app) =>
       (category === "Todas" || app.category === category) &&
@@ -135,7 +167,6 @@ export default function Home() {
   const chooseDemo = () => {
     setDemo(true);
     setLoading(false);
-    setError("");
     setSaved([]);
     setView("catalog");
   };
@@ -310,18 +341,31 @@ export default function Home() {
             />
           ) : (
             <>
-              <Hero onCategory={setCategory} />
+              <Hero onCategory={(next) => {
+                setMainTab(next === "Juegos" ? "games" : "apps");
+                setCategory(next);
+              }} />
               <Catalog
                 view={view}
                 visible={visible}
+                shelves={currentShelves}
+                shelvesLoading={shelvesLoading}
+                mainTab={mainTab}
+                setMainTab={(tab) => {
+                  setMainTab(tab);
+                  setCategory("Todas");
+                }}
                 query={query}
-                setQuery={setQuery}
+                setQuery={(value) => {
+                  setQuery(value);
+                  if (value.trim().length < 2) setLoading(false);
+                }}
                 category={category}
                 setCategory={setCategory}
                 saved={saved}
                 demo={demo}
                 loading={loading}
-                error={error}
+                error=""
                 notice={notice}
                 chooseDemo={chooseDemo}
                 save={save}

@@ -1,4 +1,5 @@
 import { ApiError } from './backend.js';
+import { mapCategory } from './catalog-categories.js';
 
 // Server-only: never import this module from client code. Calls cost one credit.
 export async function searchApkCube(query) {
@@ -48,6 +49,6 @@ export async function searchApkCube(query) {
   if (!Array.isArray(data?.items)) throw new ApiError(502, 'Respuesta de APKCube inválida');
   const items = data.items.slice(0, 20).filter(item =>
     typeof item?.packageName === 'string' && typeof item?.name === 'string'
-  ).map(item => ({ id: item.packageName, name: item.name, description: '', downloadUrl: null }));
+  ).map(item => ({ id: item.packageName, name: item.name, description: '', category: mapCategory(item.categories || item.category), downloadUrl: null }));
   return { demo: false, source: 'apkcube', items };
 }

@@ -10,36 +10,31 @@ function goToCatalog() {
 
 export function Hero({ onCategory }: Props) {
   return (
-    <section className="relative overflow-hidden rounded-[28px] bg-[image:var(--hero)] px-6 pt-14 pb-10 text-center min-[700px]:px-12 min-[700px]:pt-20 min-[700px]:pb-14">
-      <p className="m-0 text-[15px] font-semibold text-[var(--accent)] min-[700px]:text-[17px]">
+    <section className="relative overflow-hidden rounded-[24px] border border-[var(--line)] bg-[image:var(--hero)] px-5 py-6 min-[700px]:px-8 min-[700px]:py-7">
+      <p className="m-0 text-[13px] font-semibold text-[var(--accent)] min-[700px]:text-[14px]">
         Research Apps
       </p>
-      <h1 className="mx-auto mt-3 mb-0 max-w-[820px] font-[Outfit,sans-serif] text-[clamp(40px,7.5vw,84px)] leading-[1.02] font-semibold tracking-[-0.035em] text-[var(--ink)]">
-        Encuentra la app
-        <br />
-        <span className="bg-gradient-to-r from-[var(--accent)] to-[#19b4e6] bg-clip-text text-transparent">
-          que necesitas.
-        </span>
+      <h1 className="mt-2 mb-0 max-w-[700px] font-display text-[clamp(30px,4vw,48px)] leading-[1.08] font-semibold tracking-[-0.035em] text-[var(--ink)]">
+        Encuentra tu próxima app.
       </h1>
-      <p className="mx-auto mt-5 mb-0 max-w-[520px] text-[17px] leading-[1.45] text-[var(--muted)] min-[700px]:text-[21px]">
-        Busca en varios catálogos de Android y guarda los APK en tu Google
-        Drive.
+      <p className="mt-2 mb-0 max-w-[590px] text-[14px] leading-[1.5] text-[var(--muted)] min-[700px]:text-[16px]">
+        Explora aplicaciones y juegos para hacer más con tu móvil.
       </p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-full border-0 bg-[var(--accent)] px-6 text-[15px] font-semibold text-[var(--accent-ink)]"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-full border-0 bg-[var(--accent)] px-5 text-[13px] font-semibold text-[var(--accent-ink)]"
           onClick={goToCatalog}
         >
           Explorar aplicaciones <ArrowRight size={18} />
         </button>
         <button
-          className="inline-flex min-h-[48px] items-center gap-1 rounded-full border-0 bg-transparent px-4 text-[15px] font-semibold text-[var(--accent)]"
+          className="inline-flex min-h-[42px] items-center gap-1 rounded-full border-0 bg-transparent px-3 text-[13px] font-semibold text-[var(--accent)]"
           onClick={goToCatalog}
         >
           Ver categorías <ChevronDown size={18} />
         </button>
       </div>
-      <ul className="mx-auto mt-12 grid max-w-[860px] list-none grid-cols-3 gap-3 p-0 min-[700px]:grid-cols-6 min-[700px]:gap-4">
+      <ul className="-mx-1 mt-4 flex list-none gap-2 overflow-x-auto p-1 [scrollbar-width:none]">
         {categories
           .filter((name) => name !== "Todas")
           .map((name) => {
@@ -47,13 +42,13 @@ export function Hero({ onCategory }: Props) {
             return (
               <li key={name}>
                 <button
-                  className="grid w-full justify-items-center gap-2 rounded-[20px] border border-[var(--line)] bg-[var(--glass)] px-2 py-4 text-[12px] font-semibold text-[var(--ink)] shadow-[0_8px_24px_var(--shadow)] backdrop-blur"
+                  className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-[11px] font-semibold text-[var(--ink)]"
                   onClick={() => {
                     onCategory(name);
                     goToCatalog();
                   }}
                 >
-                  <Icon size={26} strokeWidth={1.75} className="text-[var(--accent)]" />
+                  <Icon size={16} strokeWidth={1.75} className="text-[var(--accent)]" />
                   {name}
                 </button>
               </li>

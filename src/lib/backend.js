@@ -5,15 +5,22 @@ import dns from 'node:dns/promises';
 import https from 'node:https';
 import net from 'node:net';
 import { searchApkCube } from './apkcube.js';
+import { CATEGORIES, mapCategory } from './catalog-categories.js';
 
 const COOKIE = 'admin_session';
 const MAX_APK = 50 * 1024 * 1024;
+const MAX_IZZY_INDEX = 40 * 1024 * 1024;
+const IZZY_CACHE_TTL = 60 * 60 * 1000;
+const IZZY_FAILURE_TTL = 60 * 1000;
 const MAX_BODY = 16 * 1024;
 const BODY_TIMEOUT = 15000;
 const empty = () => ({ admin: null, sessions: {}, oauth: {}, drive: null });
 let queue = Promise.resolve();
 const rates = new Map();
 let saving = false;
+let izzyIndexCache = null;
+let izzyIndexRequest = null;
+let izzyFailureExpiresAt = 0;
 function limit(name, max) {
   const now = Date.now(); let entry = rates.get(name);
   if (!entry || now - entry.start >= 60000) { entry = { start: now, count: 0 }; rates.set(name, entry); }
@@ -206,27 +213,81 @@ export async function saveApk(req) {
 }
 const imageUrl = value => { try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password ? u.href : undefined; } catch { return undefined; } };
 const formatSize = bytes => { const n = Number(bytes); return Number.isFinite(n) && n > 0 ? `${Math.max(1, Math.round(n / 1048576))} MB` : undefined; };
+const canonicalBrandPackages = new Map([
+  ['netflix', 'com.netflix.mediaclient'],
+  ['spotify', 'com.spotify.music'],
+  ['whatsapp', 'com.whatsapp'],
+]);
+const numeric = value => {
+  const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(number) ? number : undefined;
+};
+function aptoideMetrics(app) {
+  const rating = numeric(app?.stats?.rating?.avg);
+  const downloads = numeric(app?.stats?.downloads);
+  return {
+    ...(rating !== undefined && rating >= 0 && rating <= 5 && { rating }),
+    ...(downloads !== undefined && downloads >= 0 && { downloads }),
+  };
+}
+const normalizedText = value => String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
+function relevanceTier(item, query) {
+  const q = normalizedText(query).trim();
+  const name = normalizedText(item.name).trim();
+  if (canonicalBrandPackages.get(q) === item.id.toLocaleLowerCase()) return -1;
+  if (name === q) return 0;
+  if (name.startsWith(q)) return 1;
+  const escapedQuery = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wholeWord = new RegExp(`(^|[^\\p{L}\\p{N}])${escapedQuery}($|[^\\p{L}\\p{N}])`, 'u');
+  if (wholeWord.test(name)) return 2;
+  if (name.includes(q)) return 3;
+  return normalizedText(`${item.id} ${item.description}`).includes(q) ? 4 : 5;
+}
+function metadataCount(item) {
+  return Object.entries(item).filter(([key, value]) => key !== 'id' && value !== undefined && value !== null && value !== '').length;
+}
+function dedupeApps(items) {
+  const byId = new Map();
+  for (const item of items) {
+    const key = item.id.toLocaleLowerCase();
+    const current = byId.get(key);
+    if (!current || metadataCount(item) > metadataCount(current)) byId.set(key, item);
+  }
+  return [...byId.values()];
+}
+function sortByPopularity(items) {
+  return dedupeApps(items).sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.downloads || 0) - (a.downloads || 0) || normalizedText(a.name).localeCompare(normalizedText(b.name)));
+}
+function rankSearchResults(items, query) {
+  return dedupeApps(items).sort((a, b) => relevanceTier(a, query) - relevanceTier(b, query)
+    || (b.rating || 0) - (a.rating || 0)
+    || (b.downloads || 0) - (a.downloads || 0)
+    || normalizedText(a.name).localeCompare(normalizedText(b.name)));
+}
 async function searchFdroid(query) {
   const url = new URL('https://search.f-droid.org/api/search_apps'); url.searchParams.set('q', query);
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
+  let res; try { res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); } catch { throw new ApiError(502, 'Catálogo F-Droid no disponible'); }
+  if (!res.ok) throw new ApiError(502, 'Catálogo F-Droid no disponible');
   let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
   if (!Array.isArray(data?.apps)) throw new ApiError(502, 'Respuesta de catálogo inválida');
-  const apps = data.apps.filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._]+\/?$/.test(x.url)).slice(0, 20);
+  const apps = data.apps.filter(x => typeof x?.name === 'string' && typeof x?.url === 'string' && /^https:\/\/f-droid\.org\/en\/packages\/[A-Za-z0-9._]+\/?$/.test(x.url)).slice(0, 40);
   return Promise.all(apps.map(async x => {
     const id = new URL(x.url).pathname.split('/').filter(Boolean).pop();
     let downloadUrl = null;
     try { downloadUrl = await fdroidApk(id); } catch { /* Unavailable metadata means no actionable URL. */ }
-    return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', downloadUrl, ...(imageUrl(x.icon) && { iconUrl: imageUrl(x.icon) }) };
+    return { id, name: x.name, description: typeof x.summary === 'string' ? x.summary : '', category: mapCategory(x.categories), downloadUrl, ...(imageUrl(x.icon) && { iconUrl: imageUrl(x.icon) }) };
   }));
 }
 async function searchAptoide(query) {
   // Aptoide's public search API; URLs from results are deliberately not trusted for uploads.
-  const url = new URL(`https://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(query)}/limit=20`);
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); if (!res.ok) throw new ApiError(502, 'Catálogo Aptoide no disponible');
+  const url = new URL(`https://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(query)}/limit=40`);
+  let res; try { res = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'error' }); } catch { throw new ApiError(502, 'Catálogo Aptoide no disponible'); }
+  if (!res.ok) throw new ApiError(502, 'Catálogo Aptoide no disponible');
   let data; try { data = await res.json(); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
   const list = data?.datalist?.list; if (!Array.isArray(list)) throw new ApiError(502, 'Respuesta de catálogo inválida');
-  return list.slice(0, 20).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({
-    id: x.package, name: x.name, description: '', downloadUrl: null,
+  return list.slice(0, 40).filter(x => typeof x?.package === 'string' && typeof x?.name === 'string').map(x => ({
+    id: x.package, name: x.name, description: typeof x.summary === 'string' ? x.summary : typeof x.description === 'string' ? x.description : '', category: mapCategory(x.category || x.categories || x.category_name), downloadUrl: null,
+    ...aptoideMetrics(x),
     ...(imageUrl(x.icon) && { iconUrl: imageUrl(x.icon) }),
     ...(imageUrl(x.graphic) && { graphicUrl: imageUrl(x.graphic) }),
     ...(typeof x.developer?.name === 'string' && { developer: x.developer.name }),
@@ -234,24 +295,182 @@ async function searchAptoide(query) {
     ...(formatSize(x.size) && { size: formatSize(x.size) }),
   }));
 }
+
+async function readIzzyIndex(response) {
+  const contentLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_IZZY_INDEX) {
+    await response.body?.cancel().catch(() => {});
+    throw new ApiError(502, 'Índice IzzyOnDroid demasiado grande');
+  }
+  if (!response.body) throw new ApiError(502, 'Respuesta de catálogo inválida');
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_IZZY_INDEX) {
+        await reader.cancel().catch(() => {});
+        throw new ApiError(502, 'Índice IzzyOnDroid demasiado grande');
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  let data;
+  try { data = JSON.parse(Buffer.concat(chunks, size).toString('utf8')); } catch { throw new ApiError(502, 'Respuesta de catálogo inválida'); }
+  if (!data?.apps || typeof data.apps !== 'object' || !data?.packages || typeof data.packages !== 'object') throw new ApiError(502, 'Respuesta de catálogo inválida');
+
+  const apps = [];
+  for (const app of Object.values(data.apps)) {
+    if (!app || typeof app.packageName !== 'string' || typeof app.localized !== 'object' || !app.localized) continue;
+    const localized = app.localized['en-US'] || Object.values(app.localized).find(Boolean) || {};
+    const builds = data.packages[app.packageName];
+    const latest = Array.isArray(builds) ? builds.reduce((newest, build) => Number(build?.added || 0) > Number(newest?.added || 0) ? build : newest, {}) : {};
+    const icon = typeof localized.icon === 'string' && localized.icon
+      ? `https://apt.izzysoft.de/fdroid/repo/icons/${app.packageName}/${localized.icon}`
+      : `https://apt.izzysoft.de/fdroid/repo/icons/${app.packageName}/icon.png`;
+    apps.push({
+      id: app.packageName,
+      name: typeof localized.name === 'string' ? localized.name : app.packageName,
+      summary: typeof localized.summary === 'string' ? localized.summary : '',
+      category: mapCategory(app.categories),
+      ...(typeof app.authorName === 'string' && { developer: app.authorName }),
+      ...(typeof latest.versionName === 'string' && { version: latest.versionName }),
+      ...(formatSize(latest.size) && { size: formatSize(latest.size) }),
+      ...(imageUrl(icon) && { icon }),
+      added: Number(latest.added || app.added || 0),
+      updated: Number(app.lastUpdated || latest.added || app.added || 0),
+    });
+  }
+  // Drop the full index and its package arrays before retaining the compact metadata.
+  data = null;
+  return apps;
+}
+
+async function refreshIzzyIndex() {
+  let response;
+  try { response = await fetch('https://apt.izzysoft.de/fdroid/repo/index-v1.json', { signal: AbortSignal.timeout(4000), redirect: 'error', cache: 'no-store' }); }
+  catch { throw new ApiError(502, 'Catálogo IzzyOnDroid no disponible'); }
+  if (!response.ok) throw new ApiError(502, 'Catálogo IzzyOnDroid no disponible');
+  return readIzzyIndex(response);
+}
+
+async function getIzzyIndex() {
+  if (izzyIndexCache && izzyIndexCache.expiresAt > Date.now()) return izzyIndexCache.apps;
+  if (izzyFailureExpiresAt > Date.now()) return izzyIndexCache?.apps ?? null;
+  if (!izzyIndexRequest) {
+    izzyIndexRequest = refreshIzzyIndex()
+      .then(apps => {
+        izzyFailureExpiresAt = 0;
+        izzyIndexCache = { apps, expiresAt: Date.now() + IZZY_CACHE_TTL };
+        return apps;
+      })
+      .catch(() => {
+        izzyFailureExpiresAt = Date.now() + IZZY_FAILURE_TTL;
+        return izzyIndexCache?.apps ?? null;
+      })
+      .finally(() => { izzyIndexRequest = null; });
+  }
+  return izzyIndexRequest;
+}
+
+async function searchAptoideCategory(category) {
+  const keywordSets = {
+    Juegos: ['games', 'arcade'],
+    Entretenimiento: ['streaming', 'video player', 'music'],
+    Productividad: ['productivity', 'office', 'notes'],
+    Fotografía: ['photography', 'camera', 'photo editor'],
+    Herramientas: ['tools', 'utility', 'file manager'],
+    'Estilo de vida': ['lifestyle', 'shopping', 'health fitness'],
+  };
+  const keywords = keywordSets[category] || [];
+  const results = await Promise.allSettled(keywords.map(searchAptoide));
+  const seen = new Set();
+  const items = [];
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue;
+    for (const item of result.value) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push({ ...item, category });
+      if (items.length >= 20) return items;
+    }
+  }
+  if (results.every(result => result.status === 'rejected')) throw new ApiError(502, 'Catálogo Aptoide no disponible');
+  return items;
+}
+
+async function searchIzzy(query = '', category = '') {
+  let apps = await getIzzyIndex();
+  if (!apps) {
+    if (category) return searchAptoideCategory(category);
+    throw new ApiError(502, 'Catálogo IzzyOnDroid no disponible');
+  }
+  const needle = query.toLocaleLowerCase();
+  apps = apps.filter(app => (!category || app.category === category) && (!needle || `${app.name} ${app.summary} ${app.id}`.toLocaleLowerCase().includes(needle)))
+    .sort((a, b) => b.updated - a.updated);
+  const items = apps.slice(0, 20).map(app => ({
+    id: app.id,
+    name: app.name,
+    description: app.summary,
+    category: app.category,
+    downloadUrl: null,
+    ...(app.developer && { developer: app.developer }),
+    ...(app.version && { version: app.version }),
+    ...(app.size && { size: app.size }),
+    ...(app.icon && { iconUrl: app.icon }),
+  }));
+  if (category && ['Juegos', 'Entretenimiento'].includes(category) && items.length < 5) {
+    const fallback = await searchAptoideCategory(category);
+    const seen = new Set(items.map(item => item.id));
+    for (const item of fallback) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+      if (items.length >= 20) break;
+    }
+  }
+  return items;
+}
 export async function catalog(req) {
   limit('catalog', 60);
   const params = new URL(req.url).searchParams; const source = params.get('source');
   let query = params.get('q')?.trim() || '';
+  const searching = params.has('q');
+  const category = params.get('category')?.trim() || '';
+  if (category && !CATEGORIES.includes(category)) throw new ApiError(400, 'Categoría no soportada');
   // Without an explicit source the catalog merges every working provider and lists featured apps for an empty query.
-  if (!source && !query) query = 'app';
-  if (query.length < 2 || query.length > 100) throw new ApiError(400, 'q debe contener entre 2 y 100 caracteres');
-  if (process.env.BACKEND_DEMO === 'true') return { demo: true, source: 'demo', items: [{ id: 'org.example.demo', name: 'Ejemplo demo', description: 'Datos ficticios; no descargable', downloadUrl: null }] };
+  if (!source && !query && !category) query = 'app';
+  if ((params.has('q') && query.length < 2) || query.length > 100) throw new ApiError(400, 'q debe contener entre 2 y 100 caracteres');
+  if (process.env.BACKEND_DEMO === 'true') return { demo: true, source: 'demo', items: [{ id: 'org.example.demo', name: 'Ejemplo demo', description: 'Datos ficticios; no descargable', category: 'Herramientas', downloadUrl: null }] };
+  if (category && !query) return { demo: false, source: 'izzy', items: sortByPopularity(await searchIzzy('', category)) };
+  if (source === 'izzy') {
+    const items = await searchIzzy(query, category);
+    return { demo: false, source: 'izzy', items: searching ? rankSearchResults(items, query) : sortByPopularity(items) };
+  }
   if (!source) {
     const results = await Promise.allSettled([searchFdroid(query), searchAptoide(query)]);
     if (results.every(r => r.status === 'rejected')) throw new ApiError(502, 'Catálogo no disponible');
-    const seen = new Set(); const items = [];
-    for (const r of results) if (r.status === 'fulfilled') for (const item of r.value) if (!seen.has(item.id)) { seen.add(item.id); items.push(item); }
-    return { demo: false, source: 'all', items: items.slice(0, 40) };
+    const items = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    const filtered = category ? items.filter(item => item.category === category) : items;
+    const ordered = searching ? rankSearchResults(filtered, query) : sortByPopularity(filtered);
+    return { demo: false, source: 'all', items: ordered.slice(0, 40) };
   }
-  if (source === 'fdroid') return { demo: false, source: 'fdroid', items: await searchFdroid(query) };
-  if (source === 'apkcube') return searchApkCube(query);
+  if (source === 'fdroid') {
+    const items = (await searchFdroid(query)).filter(item => !category || item.category === category);
+    return { demo: false, source: 'fdroid', items: searching ? rankSearchResults(items, query) : sortByPopularity(items) };
+  }
+  if (source === 'apkcube') {
+    const result = await searchApkCube(query);
+    const items = result.items.filter(item => !category || item.category === category);
+    return { ...result, items: searching ? rankSearchResults(items, query) : sortByPopularity(items) };
+  }
   if (source !== 'aptoide') throw new ApiError(400, 'Fuente no soportada');
-  return { demo: false, source: 'aptoide', items: await searchAptoide(query) };
+  const items = (await searchAptoide(query)).filter(item => !category || item.category === category);
+  return { demo: false, source: 'aptoide', items: searching ? rankSearchResults(items, query) : sortByPopularity(items) };
 }
 export function handle(fn) { return async req => { try { const result = await fn(req); return result instanceof Response ? result : Response.json(result, { headers: { 'Cache-Control': 'no-store' } }); } catch (error) { const status = error instanceof ApiError ? error.status : 500; return Response.json({ error: status === 500 ? 'Error interno' : error.message }, { status, headers: { 'Cache-Control': 'no-store' } }); } }; }
